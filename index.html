@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Evolution Gym</title>
+  <style>
+    :root {
+      --bg: #0B0F17;
+      --surface: #111827;
+      --surface-2: #162033;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #F3F4F6;
+      --muted: #9CA3AF;
+      --accent: #22C55E;
+      --accent-2: #3B82F6;
+      --danger: #EF4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    body { padding: 12px 12px 124px; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .brand .evo {
+      background: linear-gradient(180deg, #FFC857 0%, #F97316 55%, #C2410C 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .brand .gym {
+      background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 65%, #94A3B8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .user-controls { display: flex; align-items: center; gap: 8px; }
+
+    .pill {
+      background: var(--surface);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93C5FD;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .pill.warn {
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #FDE68A;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary { background: var(--accent); color: #052E16; border-color: transparent; }
+    button.secondary { background: var(--accent-2); color: #FFFFFF; border-color: transparent; }
+    button.ghost { background: var(--surface); }
+    button.danger { background: rgba(239, 68, 68, 0.16); color: #FCA5A5; border-color: rgba(239, 68, 68, 0.4); }
+    button.sm { padding: 6px 10px; font-size: 0.82rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .cardio-box-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text);
+      text-align: center;
+    }
+
+    .cardio-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .cardio-metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #132238 0%, #0F172A 65%, #0F291E 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+
+    .hero-card h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #FCA5A5;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+    }
+
+    .kpi-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 4px; }
+    .kpi-value { font-size: 1.4rem; font-weight: 700; line-height: 1.15; }
+    .kpi-sub { color: var(--muted); font-size: 0.78rem; margin-top: 6px; }
+
+    .nav-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .nav-card { text-align: left; padding: 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+    .nav-card strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+    .nav-card span { color: var(--muted); font-size: 0.85rem; }
+
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .cal-dow { text-align: center; color: #60A5FA; font-size: 0.78rem; font-weight: 600; padding: 4px 0; }
+
+    .cal-day {
+      min-height: 84px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      overflow: hidden;
+    }
+
+    .cal-day.done { border-color: rgba(34, 197, 94, 0.7); }
+    .cal-day-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 700; }
+    .cal-check { color: var(--accent); }
+    .cal-lines { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+    .cal-line { font-size: 0.68rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+    .cal-line.treino { color: #2DD4BF; }
+    .cal-line.comp { color: #60A5FA; }
+    .cal-line.cardio { color: #FBBF24; }
+
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+    .filter-btn { padding: 6px 10px; font-size: 0.78rem; border-radius: 999px; background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+    .filter-btn.active { background: var(--accent-2); color: #FFFFFF; border-color: transparent; }
+    .filter-btn.all-btn.active { background: var(--accent); color: #052E16; }
+
+    .catalog-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      margin-bottom: 8px;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+    }
+
+    .bar-row { margin-bottom: 10px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #2DD4BF; border-radius: 999px; }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
+      background: rgba(11, 15, 23, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 8px 4px 14px;
+      z-index: 30;
+    }
+
+    .bottom-nav button { background: transparent; border: none; color: var(--muted); padding: 8px 2px; font-size: 0.76rem; }
+    .bottom-nav button.active { color: #60A5FA; font-weight: 700; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.86);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: max(8px, env(safe-area-inset-top)) 10px 10px;
+      z-index: 9999;
+    }
+
+    .modal-backdrop.open { display: flex !important; z-index: 9999; }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      max-height: calc(var(--vvh, 100dvh) - 18px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header-fixed {
+      flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 12px 14px; background: #0F172A; border-bottom: 1px solid var(--border);
+    }
+
+    .modal-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .modal-body-scroll { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+    .chip.selected { background: var(--accent); color: #052E16; border-color: transparent; }
+    .chip.comp.selected { background: var(--accent-2); color: #FFFFFF; }
+
+    input, select, textarea {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 0.95rem; margin-bottom: 10px;
+    }
+
+    input:disabled, select:disabled {
+      opacity: 0.72;
+      background: #0D131F;
+      cursor: not-allowed;
+    }
+
+    .cardio-input-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .cardio-input-row input {
+      margin-bottom: 0;
+    }
+
+    .ex-card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .serie-row { display: grid; grid-template-columns: 38px 1fr 1fr; gap: 8px; align-items: center; margin-top: 8px; }
+    .serie-row input { margin-bottom: 0; }
+
+    /* Grade de 4 colunas centralizada para Exercícios do Dia */
+    .serie-header-4col,
+    .serie-row-4col {
+      display: grid;
+      grid-template-columns: 30px repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      align-items: center;
+      text-align: center;
+    }
+
+    .serie-header-4col {
+      margin-top: 10px;
+      margin-bottom: 2px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .serie-row-4col {
+      margin-top: 6px;
+    }
+
+    .serie-row-4col .serie-label {
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .serie-row-4col input {
+      margin-bottom: 0;
+      padding: 9px 6px;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .serie-row-4col input.readonly-ref {
+      background: #0D131F;
+      color: var(--muted);
+      border-color: rgba(255, 255, 255, 0.06);
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .serie-row-4col input.editable-val {
+      background: #24344D;
+      color: #F8FAFC;
+      border-color: rgba(96, 165, 250, 0.45);
+      font-weight: 700;
+    }
+
+    .serie-row-4col input.editable-val:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #2B3F5E;
+    }
+
+    .modal-footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+      background: #1E293B; color: #F8FAFC; border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 10px 16px; border-radius: 999px; font-size: 0.88rem; z-index: 10000; display: none;
+    }
+
+    .toast.show { display: block; }
+
+    /* Tela de Login - Evolution Gym */
+    #authModal {
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 25%, rgba(249, 115, 22, 0.14), rgba(2, 6, 23, 0.94) 65%);
+    }
+
+    #authModal .modal-panel {
+      max-width: 390px !important;
+      width: 100% !important;
+      margin: auto !important;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, #131C2E 0%, #0D1422 100%);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      padding: 26px 20px 22px;
+      overflow-y: auto;
+    }
+
+    .auth-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .auth-logo {
+      width: 150px;
+      height: auto;
+      display: block;
+      margin: 0 auto 10px;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+    }
+
+    .auth-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin: 2px 0 4px;
+    }
+
+    .auth-sub {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .input-icon-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .input-icon-wrap svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: #9CA3AF;
+      pointer-events: none;
+    }
+
+    .input-icon-wrap input {
+      margin-bottom: 0;
+      padding: 12px 14px 12px 42px;
+      border-radius: 12px;
+      background: rgba(11, 15, 23, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .input-icon-wrap input:focus {
+      outline: none;
+      border-color: #F97316;
+    }
+
+    .auth-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .auth-actions button {
+      border-radius: 999px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .auth-actions .ghost {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #F3F4F6;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="evo">Evolution</span><span class="gym">Gym</span></div>
+    <div class="user-controls">
+      <span id="userPill" class="pill" onclick="openAuthModal()">Entrar</span>
+      <button id="btnLogout" class="ghost" onclick="logout()">Sair</button>
+    </div>
+  </header>
+
+  <main id="appView"></main>
+
+  <nav class="bottom-nav">
+    <button id="tab-home" class="active" onclick="setTab('home')">Início</button>
+    <button id="tab-calendar" onclick="setTab('calendar')">Calendário</button>
+    <button id="tab-fichas" onclick="setTab('fichas')">Treino</button>
+    <button id="tab-metas" onclick="setTab('metas')">Metas</button>
+    <button id="tab-analysis" onclick="setTab('analysis')">Análise</button>
+  </nav>
+
+  <!-- Modal Login -->
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="auth-hero">
+        <img src="icone_evolution_gym.png" alt="Evolution Gym" class="auth-logo" />
+        <strong id="authTitle" class="auth-title">Entrar no Evolution Gym</strong>
+        <div class="auth-sub">E-mail @gmail.com e PIN</div>
+      </div>
+
+      <div id="authSignupFields" style="display:none;">
+        <input id="authNome" type="text" placeholder="Nome" />
+        <input id="authSobrenome" type="text" placeholder="Sobrenome" />
+      </div>
+
+      <div class="input-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+        </svg>
+        <input id="authEmail" type="email" placeholder="seu.email@gmail.com" />
+      </div>
+
+      <div class="input-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <input id="authPin" type="password" inputmode="numeric" enterkeyhint="go" pattern="[0-9]*" placeholder="PIN (mín. 4 dígitos)" oninput="sanitizeNumericInput(this, false)" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAuth();}" />
+      </div>
+
+      <div id="authError" class="error-box" style="display:none;"></div>
+
+      <div class="auth-actions">
+        <button type="button" class="ghost" onclick="toggleAuthMode()" id="btnAuthToggle">Criar conta</button>
+        <button type="button" class="primary" onclick="submitAuth()" id="btnAuthSubmit">Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal do Dia -->
+  <div id="dayModal" class="modal-backdrop" onclick="onBackdropClick(event, 'dayModal')">
+    <div class="modal-panel">
+      <div class="modal-header-fixed">
+        <div>
+          <strong id="dayModalTitle">01/01/2027</strong>
+          <div id="dayModalSub" class="muted"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost" onclick="closeModal('dayModal')">Fechar</button>
+        </div>
+      </div>
+      <div class="modal-body-scroll">
+        <div class="muted">1. Treino principal (toque para selecionar ou limpar)</div>
+        <div id="treinoChips" class="chip-row"></div>
+        <div class="muted">2. Complemento (toque para selecionar ou limpar)</div>
+        <div id="compChips" class="chip-row"></div>
+        <div class="muted">3. Cardio</div>
+        <select id="dayCardio">
+          <option value="">Sem cardio</option>
+          <option value="Esteira">Esteira</option>
+          <option value="Bicicleta">Bicicleta</option>
+          <option value="Elíptico">Elíptico</option>
+          <option value="Escada">Escada</option>
+        </select>
+        <div class="cardio-input-row">
+          <input id="dayCardioMin" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Minutos" onfocus="selectInputAll(this)" oninput="sanitizeNumericInput(this, false)" />
+          <input id="dayCardioKm" type="text" inputmode="decimal" pattern="[0-9.,]*" placeholder="KM" onfocus="selectInputAll(this)" oninput="sanitizeNumericInput(this, true)" />
+        </div>
+        <select id="dayStatus">
+          <option value="Pendente">Pendente</option>
+          <option value="Concluído">Concluído</option>
+        </select>
+        <textarea id="dayObs" rows="2" placeholder="Observações, sensações..."></textarea>
+        <div class="modal-footer">
+          <button type="button" class="secondary" onclick="openExecModalFromDay()">+ Exercícios do dia</button>
+          <button type="button" class="ghost" onclick="closeModal('dayModal')">Cancelar</button>
+          <button type="button" class="primary" onclick="saveDayModal()">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Exercícios do Dia -->
+  <div id="execModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-header-fixed">
+        <div>
+          <strong id="execTitle">Exercícios</strong>
+          <div id="execDateLabel" class="muted"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost" onclick="closeExecModal(true)">Fechar</button>
+          <button type="button" class="primary" onclick="saveExecModal(true)">Salvar tudo</button>
+        </div>
+      </div>
+      <div id="execBody" class="modal-body-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Modal de Editar / Incluir Ficha -->
+  <div id="fichaModal" class="modal-backdrop" onclick="onBackdropClick(event, 'fichaModal')">
+    <div class="modal-panel">
+      <div class="modal-header-fixed">
+        <div>
+          <strong id="fichaModalTitle">Ficha de Treino</strong>
+          <div id="fichaModalSub" class="muted">Incluir ou alterar exercícios</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="ghost" onclick="closeModal('fichaModal')">Fechar</button>
+          <button type="button" class="primary" onclick="saveFichaModal()">Salvar</button>
+        </div>
+      </div>
+      <div id="fichaModalBody" class="modal-body-scroll"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxfVAuGuY9Gza616rGJ5pXHng-tLWAIgUy1q5GFGe-Db4mu9xdkL0IpAHqqLi0VgKxf/exec';
+    const TREINOS_PADRAO = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2'];
+    const COMP_PADRAO = ['Complemento 1', 'Complemento 2'];
+    const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const GRUPOS_PADRAO = ['Peito', 'Costas', 'Pernas', 'Ombros', 'Bíceps', 'Tríceps', 'Abdômen', 'Antebraço', 'Panturrilha'];
+
+    const CATALOGO_PADRAO = [
+      { codigo: 'PE01', aparelho: 'Supino Inclinado Máquina', grupo: 'Peito', series: 3, reps: '10' },
+      { codigo: 'PE02', aparelho: 'Crucifixo na polia (Crossover)', grupo: 'Peito', series: 3, reps: '12' },
+      { codigo: 'OM01', aparelho: 'Desenvolvimento máquina', grupo: 'Ombros', series: 3, reps: '10' },
+      { codigo: 'OM02', aparelho: 'Elevação lateral com halteres', grupo: 'Ombros', series: 4, reps: '12' },
+      { codigo: 'CO01', aparelho: 'Puxada barra alta', grupo: 'Costas', series: 3, reps: '10' },
+      { codigo: 'CO02', aparelho: 'Remada baixa', grupo: 'Costas', series: 3, reps: '12' },
+      { codigo: 'PR01', aparelho: 'Leg Press Horizontal', grupo: 'Pernas', series: 4, reps: '12' },
+      { codigo: 'PR02', aparelho: 'Cadeira extensora', grupo: 'Pernas', series: 3, reps: '12' },
+      { codigo: 'BI01', aparelho: 'Rosca Scott', grupo: 'Bíceps', series: 3, reps: '12' },
+      { codigo: 'TR01', aparelho: 'Tríceps pulley', grupo: 'Tríceps', series: 3, reps: '12' },
+      { codigo: 'AB01', aparelho: 'Abdominal supra', grupo: 'Abdômen', series: 3, reps: '15' },
+      { codigo: 'PA01', aparelho: 'Panturrilha em pé', grupo: 'Panturrilha', series: 4, reps: '15' }
+    ];
+
+    function syncViewportHeight() {
+      const vv = window.visualViewport;
+      const h = vv ? vv.height : window.innerHeight;
+      document.documentElement.style.setProperty('--vvh', `${Math.round(h)}px`);
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportHeight);
+      window.visualViewport.addEventListener('scroll', syncViewportHeight);
+    }
+    window.addEventListener('resize', syncViewportHeight);
+    syncViewportHeight();
+
+    function getDefaultAnalysisMonth(targetYear) {
+      const now = new Date();
+      if (now.getFullYear() < targetYear) return 0;
+      if (now.getFullYear() === targetYear) return now.getMonth();
+      return 0;
+    }
+
+    function getDaysInMonth(year, monthIndex) {
+      return new Date(year, monthIndex + 1, 0).getDate();
+    }
+
+    function safeStorageGet(key, fallback = '') {
+      try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch (_) { return fallback; }
+    }
+    function safeStorageSet(key, value) { try { localStorage.setItem(key, value); } catch (_) {} }
+    function safeStorageRemove(key) { try { localStorage.removeItem(key); } catch (_) {} }
+
+    function selectInputAll(el) {
+      if (!el) return;
+      setTimeout(() => {
+        try {
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          el.select();
+          el.setSelectionRange(0, el.value.length);
+        } catch (_) {}
+      }, 60);
+    }
+
+    function toDecimalNum(v) {
+      if (v === undefined || v === null || v === '') return 0;
+      if (typeof v === 'number') return isNaN(v) ? 0 : v;
+      const n = Number(String(v).trim().replace(',', '.'));
+      return isNaN(n) ? 0 : n;
+    }
+
+    function forceAuthGate(message = '') {
+      try {
+        const appView = document.getElementById('appView');
+        const authModal = document.getElementById('authModal');
+        if (appView) appView.innerHTML = '';
+        openAuthModal(message);
+        if (authModal) { authModal.classList.add('open'); authModal.style.display = 'flex'; authModal.style.zIndex = '9999'; }
+      } catch (_) {}
+    }
+
+    function reportFatalError(msg) { forceAuthGate(msg || 'Erro ao inicializar.'); }
+    window.addEventListener('error', (ev) => reportFatalError(ev && ev.message ? ev.message : 'Erro de script.'));
+    window.addEventListener('unhandledrejection', (ev) => reportFatalError(ev && ev.reason && ev.reason.message ? ev.reason.message : 'Falha assíncrona.'));
+
+    const state = {
+      tab: 'home',
+      year: 2027,
+      month: 0,
+      analysisYear: 2027,
+      analysisMonths: [getDefaultAnalysisMonth(2027)],
+      analysisAllToggle: false,
+      authMode: 'login',
+      lastError: '',
+      loading: false,
+      sessionToken: safeStorageGet('ac2027_token', ''),
+      email: safeStorageGet('ac2027_email', 'jose.luis.rodrigues79@gmail.com'),
+      usuario: safeStorageGet('ac2027_user', 'Jose'),
+      sobrenome: safeStorageGet('ac2027_sobrenome', 'Rodrigues'),
+      selectedDate: '',
+      draftDay: null,
+      draftFichaIndex: -1,
+      draftFichaMode: 'create',
+      draftFichaGrupoFilter: 'Todos',
+      showNewExForm: false,
+      draftNewEx: { aparelho: '', grupo: 'Peito', obs: '', series: 3, repsSeries: ['12', '12', '12'], cargaSeries: ['', '', ''] },
+      draftFicha: { idFicha: '', nomeTreino: '', ativo: 'Sim', exercicios: [] },
+      pendingFichas: [],
+      data: {
+        treinos: [],
+        metasMensais: [],
+        fichas: [],
+        catalogo: [],
+        registrosTreino: [],
+        metaAnual: 252,
+        realizadoAnual: 0
+      }
+    };
+
+    function splitDelimitedSeries(raw) {
+      if (Array.isArray(raw)) return raw.map(v => v === undefined || v === null ? '' : String(v).trim());
+      if (raw === undefined || raw === null) return [];
+      const s = String(raw).trim();
+      if (!s) return [];
+      if (s.includes('|') || s.includes(';')) {
+        return s.split(/[|;]/).map(v => v.trim());
+      }
+      if (s.includes(',')) {
+        const parts = s.split(',').map(v => v.trim());
+        if (parts.length > 1 && parts.every(p => /^\d+$/.test(p))) return parts;
+      }
+      return [s];
+    }
+
+    function parseSeriesField(rawValue, seriesCount, fallbackSingle = '') {
+      const parts = splitDelimitedSeries(rawValue);
+      const out = [];
+      for (let i = 0; i < seriesCount; i++) {
+        if (parts.length === seriesCount) {
+          out.push(parts[i] || '');
+        } else if (parts.length > 1 && parts[i] !== undefined) {
+          out.push(parts[i] || '');
+        } else if (parts.length === 1 && parts[0] !== '') {
+          out.push(parts[0]);
+        } else {
+          out.push(fallbackSingle !== undefined ? String(fallbackSingle) : '');
+        }
+      }
+      return out;
+    }
+
+    function normalizeSeriesList(seriesCount, fallbackVal, arr) {
+      const expanded = Array.isArray(arr) && arr.length === 1 && splitDelimitedSeries(arr[0]).length > 1
+        ? splitDelimitedSeries(arr[0])
+        : arr;
+      const out = [];
+      for (let i = 0; i < seriesCount; i++) {
+        const raw = Array.isArray(expanded) ? expanded[i] : undefined;
+        if (raw !== undefined && raw !== null && String(raw).trim() !== '') out.push(String(raw).trim());
+        else out.push(fallbackVal !== undefined ? String(fallbackVal).trim() : '');
+      }
+      return out;
+    }
+
+    function getFichaSeriesValues(ex, seriesCount) {
+      const rawReps = ex.repsSeries ?? ex.reps ?? '';
+      const repsSeries = Array.isArray(rawReps)
+        ? normalizeSeriesList(seriesCount, '12', rawReps)
+        : parseSeriesField(rawReps, seriesCount, '12');
+
+      const rawCarga = ex.cargaSeries ?? ex.ultimoCargaSeries ?? ex.cargas ?? ex.pesos ?? ex.carga ?? ex.peso ?? '';
+      const cargaSeries = Array.isArray(rawCarga)
+        ? normalizeSeriesList(seriesCount, '', rawCarga)
+        : parseSeriesField(rawCarga, seriesCount, '');
+
+      return { repsSeries, cargaSeries };
+    }
+
+    function getGoalForMonth(year, monthIndex) {
+      const ym = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+      const maxDias = getDaysInMonth(year, monthIndex);
+      const row = (state.data.metasMensais || []).find(m =>
+        String(m.referencia || '').startsWith(ym) || (Number(m.mes) === monthIndex + 1 && Number(m.ano || year) === year)
+      );
+      const raw = row ? Number(row.meta || 0) : Math.min(21, maxDias);
+      return Math.max(0, Math.min(maxDias, isNaN(raw) ? 21 : raw));
+    }
+
+    function recalcAnnualGoal(year) {
+      let total = 0;
+      for (let i = 0; i < 12; i++) total += getGoalForMonth(year, i);
+      state.data.metaAnual = total;
+      return total;
+    }
+
+    function savePendingFichas() {
+      safeStorageSet('ac2027_pending_fichas', JSON.stringify(state.pendingFichas || []));
+    }
+
+    function loadPendingFichas() {
+      const raw = safeStorageGet('ac2027_pending_fichas', '');
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) state.pendingFichas = parsed;
+      } catch (_) {}
+    }
+
+    function mergeFichasWithPending(serverFichas) {
+      const base = Array.isArray(serverFichas) ? [...serverFichas] : [];
+      const remainingPending = [];
+
+      (state.pendingFichas || []).forEach(pf => {
+        const key = String(pf.nomeTreino || '').trim().toLowerCase();
+        const foundIdx = base.findIndex(f =>
+          (pf.idFicha && f.idFicha && String(f.idFicha) === String(pf.idFicha)) ||
+          (key && String(f.nomeTreino || '').trim().toLowerCase() === key)
+        );
+        if (foundIdx < 0) {
+          base.push(pf);
+          remainingPending.push(pf);
+        }
+      });
+
+      state.pendingFichas = remainingPending;
+      savePendingFichas();
+      return base;
+    }
+
+    function saveLocalSnapshot() { safeStorageSet('ac2027_snapshot', JSON.stringify(state.data)); }
+
+    function loadLocalSnapshot() {
+      const raw = safeStorageGet('ac2027_snapshot', '');
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') state.data = { ...state.data, ...parsed };
+      } catch (_) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function openModal(id) {
+      syncViewportHeight();
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('open'); el.style.display = 'flex'; }
+    }
+    function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('open'); el.style.display = 'none'; } }
+    function onBackdropClick(ev, id) { if (ev.target.id === id) closeModal(id); }
+
+    function sanitizeNumericInput(el, allowDecimal) {
+      const raw = el.value;
+      const clean = allowDecimal ? raw.replace(/[^0-9.,]/g, '') : raw.replace(/[^0-9]/g, '');
+      if (clean !== raw) el.value = clean;
+    }
+
+    function formatCompShort(label) {
+      const s = String(label || '').trim();
+      if (!s) return '';
+      return s.replace(/^Complemento\s*/i, 'Comp. ');
+    }
+
+    function getAvailableTreinoOptions(currentValue = '') {
+      const fichasAtivas = (state.data.fichas || [])
+        .filter(f => String(f.ativo || 'Sim').toLowerCase() !== 'não' && String(f.ativo || 'Sim').toLowerCase() !== 'nao')
+        .map(f => String(f.nomeTreino || '').trim())
+        .filter(Boolean);
+
+      const mainFichas = fichasAtivas.filter(name => !/^complemento\b/i.test(name));
+      const merged = [...TREINOS_PADRAO];
+      mainFichas.forEach(name => {
+        if (!merged.some(item => item.toLowerCase() === name.toLowerCase())) merged.push(name);
+      });
+      if (currentValue && !/^complemento\b/i.test(currentValue) && !merged.some(item => item.toLowerCase() === String(currentValue).toLowerCase())) {
+        merged.push(String(currentValue).trim());
+      }
+      return merged;
+    }
+
+    function getAvailableComplementoOptions(currentValue = '') {
+      const fichasAtivas = (state.data.fichas || [])
+        .filter(f => String(f.ativo || 'Sim').toLowerCase() !== 'não' && String(f.ativo || 'Sim').toLowerCase() !== 'nao')
+        .map(f => String(f.nomeTreino || '').trim())
+        .filter(name => /^complemento\b/i.test(name));
+
+      const merged = [...COMP_PADRAO];
+      fichasAtivas.forEach(name => {
+        if (!merged.some(item => item.toLowerCase() === name.toLowerCase())) merged.push(name);
+      });
+      if (currentValue && !merged.some(item => item.toLowerCase() === String(currentValue).toLowerCase())) {
+        merged.push(String(currentValue).trim());
+      }
+      return merged;
+    }
+
+    function updateUserPill() {
+      const pill = document.getElementById('userPill');
+      if (!pill) return;
+      const baseName = state.sessionToken ? `${state.usuario || 'Jose'} ${state.sobrenome || ''}`.trim() : 'Entrar';
+      const pendingCount = (state.pendingFichas || []).length;
+      if (pendingCount > 0) {
+        pill.textContent = `${baseName} · ${pendingCount} pendente`;
+        pill.classList.add('warn');
+      } else {
+        pill.textContent = baseName;
+        pill.classList.remove('warn');
+      }
+    }
+
+    function openAuthModal(message = '') {
+      state.authMode = 'login';
+      document.getElementById('authTitle').textContent = 'Entrar no Evolution Gym';
+      document.getElementById('btnAuthToggle').textContent = 'Criar conta';
+      document.getElementById('btnAuthSubmit').textContent = 'Entrar';
+      document.getElementById('authSignupFields').style.display = 'none';
+      document.getElementById('authEmail').value = state.email || '';
+      document.getElementById('authPin').value = '';
+      const errEl = document.getElementById('authError');
+      errEl.style.display = message ? 'block' : 'none';
+      errEl.textContent = message;
+      openModal('authModal');
+    }
+
+    function toggleAuthMode() {
+      state.authMode = state.authMode === 'login' ? 'signup' : 'login';
+      const isSignup = state.authMode === 'signup';
+      document.getElementById('authTitle').textContent = isSignup ? 'Criar conta' : 'Entrar no Evolution Gym';
+      document.getElementById('btnAuthToggle').textContent = isSignup ? 'Já tenho conta' : 'Criar conta';
+      document.getElementById('btnAuthSubmit').textContent = isSignup ? 'Cadastrar' : 'Entrar';
+      document.getElementById('authSignupFields').style.display = isSignup ? 'block' : 'none';
+      document.getElementById('authError').style.display = 'none';
+    }
+
+    async function apiCall(action, payload = {}) {
+      const body = { action, sessionToken: state.sessionToken, email: state.email, usuario: state.usuario, ...payload };
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      return res.json();
+    }
+
+    async function submitAuth() {
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const pin = document.getElementById('authPin').value.trim();
+      const nome = document.getElementById('authNome').value.trim();
+      const sobrenome = document.getElementById('authSobrenome').value.trim();
+      const errEl = document.getElementById('authError');
+      const action = state.authMode === 'signup' ? 'criar_conta' : 'login';
+
+      try {
+        const resp = await apiCall(action, { email, pin, nome, sobrenome });
+        if (!resp || !resp.ok) {
+          errEl.textContent = (resp && resp.message) || 'Falha na autenticação.';
+          errEl.style.display = 'block';
+          return;
+        }
+        state.sessionToken = resp.sessionToken || 'sess_ok';
+        state.email = resp.email || email;
+        state.usuario = resp.usuario || email.split('@')[0];
+        state.sobrenome = resp.sobrenome || '';
+        safeStorageSet('ac2027_token', state.sessionToken);
+        safeStorageSet('ac2027_email', state.email);
+        safeStorageSet('ac2027_user', state.usuario);
+        safeStorageSet('ac2027_sobrenome', state.sobrenome);
+        updateUserPill();
+        closeModal('authModal');
+        showToast('Conectado!');
+        await loadData();
+      } catch (_) {
+        errEl.textContent = 'Erro de conexão com o servidor.';
+        errEl.style.display = 'block';
+      }
+    }
+
+    function logout() {
+      safeStorageRemove('ac2027_token');
+      state.sessionToken = '';
+      updateUserPill();
+      forceAuthGate('Sessão encerrada. Entre novamente.');
+    }
+
+    async function flushPendingFichas() {
+      if (!state.sessionToken || !(state.pendingFichas || []).length) return;
+      const stillPending = [];
+      for (const pf of state.pendingFichas) {
+        try {
+          const resp = await apiCall('salvarFicha', {
+            ficha: pf,
+            idFicha: pf.idFicha,
+            nomeTreino: pf.nomeTreino,
+            ativo: pf.ativo,
+            exercicios: pf.exercicios
+          });
+          if (!resp || !resp.ok) stillPending.push(pf);
+        } catch (_) {
+          stillPending.push(pf);
+        }
+      }
+      state.pendingFichas = stillPending;
+      savePendingFichas();
+      updateUserPill();
+    }
+
+    async function loadData() {
+      state.loading = true;
+      state.lastError = '';
+      render();
+      try {
+        await flushPendingFichas();
+        const resp = await apiCall('bootstrap');
+        if (resp && resp.ok) {
+          const mergedFichas = mergeFichasWithPending(resp.fichas || state.data.fichas || []);
+          state.data = { ...state.data, ...resp, fichas: mergedFichas };
+          recalcAnnualGoal(state.year);
+          saveLocalSnapshot();
+          if (resp.usuario) state.usuario = resp.usuario;
+          if (resp.sobrenome) state.sobrenome = resp.sobrenome;
+          if (resp.email) state.email = resp.email;
+          updateUserPill();
+        } else {
+          state.lastError = (resp && resp.message) || 'Não foi possível carregar os dados.';
+        }
+      } catch (_) {
+        state.lastError = 'Falha ao conectar com a API (usando dados locais).';
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    function setTab(tab) {
+      if (!state.sessionToken) { forceAuthGate('Faça login para acessar.'); return; }
+      state.tab = tab;
+      document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+      const activeBtn = document.getElementById('tab-' + tab);
+      if (activeBtn) activeBtn.classList.add('active');
+      render();
+    }
+
+    function getMonthMetrics(year, monthIndex) {
+      const ym = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+      const meta = getGoalForMonth(year, monthIndex);
+      const concluidosMes = new Set(
+        (state.data.treinos || [])
+          .filter(t => String(t.data || '').startsWith(ym) && String(t.status || '').trim() === 'Concluído')
+          .map(t => t.data)
+      ).size;
+
+      const metaAnual = recalcAnnualGoal(year);
+      const anualCalc = new Set(
+        (state.data.treinos || [])
+          .filter(t => String(t.data || '').startsWith(`${year}-`) && String(t.status || '').trim() === 'Concluído')
+          .map(t => t.data)
+      ).size;
+      const anual = Math.max(anualCalc, Number(state.data.realizadoAnual || 0));
+
+      return {
+        meta,
+        concluidosMes,
+        faltamMes: Math.max(0, meta - concluidosMes),
+        pctMes: meta > 0 ? Math.round((concluidosMes / meta) * 100) : 0,
+        anual,
+        metaAnual,
+        faltamAno: Math.max(0, metaAnual - anual),
+        pctAno: metaAnual > 0 ? Math.round((anual / metaAnual) * 100) : 0
+      };
+    }
+
+    function getLastSeriesHistory(ex, beforeDateIso = '') {
+      const code = String(ex.codigo || ex.codigoExercicio || ex.idExercicio || '').trim().toLowerCase();
+      const name = String(ex.aparelho || '').trim().toLowerCase();
+      const seriesCount = Number(ex.series || 3) || 3;
+      const fichaVals = getFichaSeriesValues(ex, seriesCount);
+
+      const regs = (state.data.registrosTreino || [])
+        .filter(r => {
+          const rData = String(r.data || '').slice(0, 10);
+          if (beforeDateIso && /^\d{4}-\d{2}-\d{2}$/.test(rData) && rData >= String(beforeDateIso)) return false;
+          const rCode = String(r.codigo || r.codigoExercicio || r.idExercicio || '').trim().toLowerCase();
+          const rName = String(r.aparelho || '').trim().toLowerCase();
+          return (code && rCode === code) || (name && rName === name);
+        })
+        .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+
+      const cargaSeries = [...fichaVals.cargaSeries];
+      const repsSeries = [...fichaVals.repsSeries];
+
+      for (let s = 1; s <= seriesCount; s++) {
+        const match = regs.find(r => Number(r.serieNum || r.serie || 0) === s);
+        if (match) {
+          const matchCarga = match.carga ?? match.Carga_kg;
+          const matchReps = match.reps ?? match.repeticoes ?? match.Repeticoes;
+          if (matchCarga !== undefined && matchCarga !== null && String(matchCarga).trim() !== '') {
+            cargaSeries[s - 1] = String(matchCarga).trim();
+          }
+          if (matchReps !== undefined && matchReps !== null && String(matchReps).trim() !== '') {
+            repsSeries[s - 1] = String(matchReps).trim();
+          }
+        }
+      }
+
+      return {
+        cargaSeries: normalizeSeriesList(seriesCount, '', cargaSeries),
+        repsSeries: normalizeSeriesList(seriesCount, '12', repsSeries)
+      };
+    }
+
+    function getCatalogList() {
+      const apiCat = Array.isArray(state.data.catalogo) ? state.data.catalogo : [];
+      const byKey = new Map();
+      [...CATALOGO_PADRAO, ...apiCat].forEach(item => {
+        const key = String(item.codigo || item.aparelho || '').trim().toLowerCase();
+        if (key) byKey.set(key, item);
+      });
+      return Array.from(byKey.values());
+    }
+
+    function openFichaModal(index = -1) {
+      state.draftFichaIndex = index;
+      state.draftFichaGrupoFilter = 'Todos';
+      state.showNewExForm = false;
+      state.draftNewEx = { aparelho: '', grupo: 'Peito', obs: '', series: 3, repsSeries: ['12', '12', '12'], cargaSeries: ['', '', ''] };
+
+      if (index >= 0 && state.data.fichas[index]) {
+        const f = state.data.fichas[index];
+        state.draftFichaMode = 'edit';
+        const exList = (f.exercicios || []).map((ex, i) => {
+          const seriesCount = Number(ex.series || 3) || 3;
+          const hist = getLastSeriesHistory(ex);
+          return {
+            codigo: ex.codigo || `EX${i + 1}`,
+            aparelho: ex.aparelho || '',
+            grupo: ex.grupo || 'Outros',
+            obs: ex.obs || '',
+            series: seriesCount,
+            reps: hist.repsSeries[0] || '12',
+            repsSeries: hist.repsSeries,
+            cargaSeries: hist.cargaSeries
+          };
+        });
+        state.draftFicha = {
+          idFicha: f.idFicha || `f_${Date.now()}`,
+          nomeTreino: f.nomeTreino || '',
+          ativo: f.ativo || 'Sim',
+          exercicios: exList
+        };
+        document.getElementById('fichaModalTitle').textContent = `Alterar ${f.nomeTreino}`;
+        document.getElementById('fichaModalSub').textContent = 'Grupo muscular bloqueado · pesos por série';
+      } else {
+        state.draftFichaMode = 'create';
+        state.draftFicha = { idFicha: `f_${Date.now()}`, nomeTreino: '', ativo: 'Sim', exercicios: [] };
+        document.getElementById('fichaModalTitle').textContent = 'Incluir treino';
+        document.getElementById('fichaModalSub').textContent = 'Filtre, crie novo exercício e ajuste séries';
+      }
+
+      renderFichaModalBody();
+      openModal('fichaModal');
+    }
+
+    function setFichaGrupoFilter(grupo) {
+      state.draftFichaGrupoFilter = grupo;
+      renderFichaModalBody();
+    }
+
+    function toggleNewExForm() {
+      state.showNewExForm = !state.showNewExForm;
+      renderFichaModalBody();
+    }
+
+    function changeNewExSeries(delta) {
+      const next = Math.max(1, Math.min(10, Number(state.draftNewEx.series || 3) + delta));
+      state.draftNewEx.series = next;
+      state.draftNewEx.repsSeries = normalizeSeriesList(next, '12', state.draftNewEx.repsSeries);
+      state.draftNewEx.cargaSeries = normalizeSeriesList(next, '', state.draftNewEx.cargaSeries);
+      renderFichaModalBody();
+    }
+
+    function addCustomNewExToDraft() {
+      const nome = String(state.draftNewEx.aparelho || '').trim();
+      if (!nome) { showToast('Informe o nome do exercício.'); return; }
+
+      const grupo = state.draftNewEx.grupo || 'Peito';
+      const prefix = grupo.slice(0, 2).toUpperCase();
+      const codigo = `${prefix}${String(Date.now()).slice(-4)}`;
+      const seriesCount = Number(state.draftNewEx.series || 3) || 3;
+      const repsSeries = normalizeSeriesList(seriesCount, '12', state.draftNewEx.repsSeries);
+      const cargaSeries = normalizeSeriesList(seriesCount, '', state.draftNewEx.cargaSeries);
+
+      const novoEx = {
+        codigo,
+        aparelho: nome,
+        grupo,
+        obs: String(state.draftNewEx.obs || '').trim(),
+        series: seriesCount,
+        reps: repsSeries[0] || '12',
+        repsSeries,
+        cargaSeries
+      };
+
+      if (!Array.isArray(state.data.catalogo)) state.data.catalogo = [];
+      state.data.catalogo.push({ codigo, aparelho: nome, grupo, obs: novoEx.obs, series: seriesCount, reps: novoEx.reps });
+      state.draftFicha.exercicios.push(novoEx);
+      saveLocalSnapshot();
+
+      state.showNewExForm = false;
+      state.draftNewEx = { aparelho: '', grupo: 'Peito', obs: '', series: 3, repsSeries: ['12', '12', '12'], cargaSeries: ['', '', ''] };
+      showToast('Exercício criado e adicionado!');
+      renderFichaModalBody();
+    }
+
+    function addCatalogExToDraft(codigo) {
+      const item = getCatalogList().find(c => String(c.codigo) === String(codigo));
+      if (!item) return;
+      const seriesCount = Number(item.series || 3) || 3;
+      const hist = getLastSeriesHistory(item);
+      state.draftFicha.exercicios.push({
+        codigo: item.codigo,
+        aparelho: item.aparelho,
+        grupo: item.grupo || 'Outros',
+        obs: item.obs || '',
+        series: seriesCount,
+        reps: hist.repsSeries[0] || '12',
+        repsSeries: hist.repsSeries,
+        cargaSeries: hist.cargaSeries
+      });
+      renderFichaModalBody();
+    }
+
+    function updateDraftSeriesCount(exIdx, newCount) {
+      const count = Math.max(1, Math.min(10, Number(newCount || 3)));
+      const ex = state.draftFicha.exercicios[exIdx];
+      if (!ex) return;
+      ex.series = count;
+      ex.repsSeries = normalizeSeriesList(count, ex.reps || '12', ex.repsSeries);
+      ex.cargaSeries = normalizeSeriesList(count, '', ex.cargaSeries);
+      renderFichaModalBody();
+    }
+
+    function removeExercicioDraft(idx) {
+      state.draftFicha.exercicios.splice(idx, 1);
+      renderFichaModalBody();
+    }
+
+    function renderFichaModalBody() {
+      const body = document.getElementById('fichaModalBody');
+      if (!body) return;
+
+      const isEdit = state.draftFichaMode === 'edit';
+      const catalog = getCatalogList();
+      const grupos = ['Todos', ...Array.from(new Set([...GRUPOS_PADRAO, ...catalog.map(c => c.grupo || 'Outros')]))];
+      const filteredCat = state.draftFichaGrupoFilter === 'Todos'
+        ? catalog
+        : catalog.filter(c => (c.grupo || 'Outros') === state.draftFichaGrupoFilter);
+
+      const newExSeriesCount = Number(state.draftNewEx.series || 3) || 3;
+      const newExReps = normalizeSeriesList(newExSeriesCount, '12', state.draftNewEx.repsSeries);
+      const newExCargas = normalizeSeriesList(newExSeriesCount, '', state.draftNewEx.cargaSeries);
+
+      let newExSeriesHtml = '';
+      for (let s = 0; s < newExSeriesCount; s++) {
+        newExSeriesHtml += `
+          <div class="serie-row">
+            <span class="muted">S${s + 1}</span>
+            <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Reps" value="${newExReps[s]}"
+              onfocus="selectInputAll(this)"
+              oninput="sanitizeNumericInput(this, false); state.draftNewEx.repsSeries[${s}] = this.value;" />
+            <input type="text" inputmode="decimal" pattern="[0-9.,]*" placeholder="kg" value="${newExCargas[s]}"
+              onfocus="selectInputAll(this)"
+              oninput="sanitizeNumericInput(this, true); state.draftNewEx.cargaSeries[${s}] = this.value;" />
+          </div>
+        `;
+      }
+
+      const newExFormHtml = state.showNewExForm ? `
+        <div class="ex-card" style="border-color: rgba(34, 197, 94, 0.45); margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>Novo exercício</strong>
+            <button type="button" class="ghost sm" onclick="toggleNewExForm()">Cancelar</button>
+          </div>
+          <input type="text" placeholder="Nome do exercício" value="${state.draftNewEx.aparelho || ''}" oninput="state.draftNewEx.aparelho = this.value" />
+          <select onchange="state.draftNewEx.grupo = this.value">
+            ${GRUPOS_PADRAO.map(g => `<option value="${g}" ${state.draftNewEx.grupo === g ? 'selected' : ''}>${g}</option>`).join('')}
+          </select>
+          <textarea rows="2" placeholder="Observação (opcional)" oninput="state.draftNewEx.obs = this.value">${state.draftNewEx.obs || ''}</textarea>
+          <div class="stepper">
+            <span class="muted">Séries: <strong>${newExSeriesCount}</strong></span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="ghost sm" onclick="changeNewExSeries(-1)">-</button>
+              <button type="button" class="secondary sm" onclick="changeNewExSeries(1)">+</button>
+            </div>
+          </div>
+          ${newExSeriesHtml}
+          <div class="modal-footer">
+            <button type="button" class="primary sm" onclick="addCustomNewExToDraft()">Salvar e incluir na ficha</button>
+          </div>
+        </div>
+      ` : '';
+
+      const catalogHtml = isEdit ? '' : `
+        <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <div class="kpi-label" style="margin:0;">Filtrar por grupo muscular</div>
+            <button type="button" class="primary sm" onclick="toggleNewExForm()">+ Criar novo exercício</button>
+          </div>
+          <div class="filter-bar" style="margin-bottom:8px;">
+            ${grupos.map(g => `
+              <button type="button" class="filter-btn ${state.draftFichaGrupoFilter === g ? 'active' : ''}" onclick="setFichaGrupoFilter('${g}')">${g}</button>
+            `).join('')}
+          </div>
+          ${newExFormHtml}
+          <div style="max-height:190px; overflow-y:auto; margin-top:8px;">
+            ${filteredCat.map(c => `
+              <div class="catalog-item">
+                <div>
+                  <strong>${c.aparelho}</strong>
+                  <div class="muted">${c.codigo} · ${c.grupo} · ${c.series || 3} séries</div>
+                </div>
+                <button type="button" class="secondary sm" onclick="addCatalogExToDraft('${c.codigo}')">+ Incluir</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const exCardsHtml = (state.draftFicha.exercicios || []).map((ex, idx) => {
+        const seriesCount = Number(ex.series || 3) || 3;
+        const repsSeries = normalizeSeriesList(seriesCount, '12', ex.repsSeries);
+        const cargaSeries = normalizeSeriesList(seriesCount, '', ex.cargaSeries);
+
+        let rowsHtml = '';
+        for (let s = 0; s < seriesCount; s++) {
+          rowsHtml += `
+            <div class="serie-row">
+              <span class="muted">S${s + 1}</span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Reps" value="${repsSeries[s]}"
+                onfocus="selectInputAll(this)"
+                oninput="sanitizeNumericInput(this, false); state.draftFicha.exercicios[${idx}].repsSeries[${s}] = this.value;" />
+              <input type="text" inputmode="decimal" pattern="[0-9.,]*" placeholder="kg" value="${cargaSeries[s]}"
+                onfocus="selectInputAll(this)"
+                oninput="sanitizeNumericInput(this, true); state.draftFicha.exercicios[${idx}].cargaSeries[${s}] = this.value;" />
+            </div>
+          `;
+        }
+
+        return `
+          <div class="ex-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <div>
+                <strong>${ex.aparelho || 'Exercício'}</strong>
+                <span class="pill" style="margin-left:6px;">${ex.codigo || ''}</span>
+              </div>
+              <button type="button" class="danger sm" onclick="removeExercicioDraft(${idx})">Remover</button>
+            </div>
+            ${ex.obs ? `<div class="muted" style="margin-bottom:6px;">Obs.: ${ex.obs}</div>` : ''}
+            <div class="grid-2" style="margin-bottom:6px;">
+              <input type="text" value="${ex.grupo || 'Outros'}" disabled title="Grupo muscular bloqueado" />
+              <input type="number" min="1" max="10" value="${seriesCount}" onchange="updateDraftSeriesCount(${idx}, this.value)" />
+            </div>
+            ${rowsHtml}
+          </div>
+        `;
+      }).join('');
+
+      body.innerHTML = `
+        <input id="fichaNome" type="text" placeholder="Nome da ficha (ex.: A1, A3, Complemento 1)" value="${state.draftFicha.nomeTreino || ''}" oninput="state.draftFicha.nomeTreino = this.value" />
+        <select id="fichaAtivo" onchange="state.draftFicha.ativo = this.value">
+          <option value="Sim" ${state.draftFicha.ativo === 'Sim' ? 'selected' : ''}>Ativo: Sim</option>
+          <option value="Não" ${state.draftFicha.ativo === 'Não' ? 'selected' : ''}>Ativo: Não</option>
+        </select>
+        ${catalogHtml}
+        <div class="kpi-label" style="margin-bottom:6px;">Exercícios selecionados (${(state.draftFicha.exercicios || []).length})</div>
+        ${exCardsHtml || '<div class="muted">Nenhum exercício adicionado ainda.</div>'}
+      `;
+    }
+
+    async function saveFichaModal() {
+      const nomeTreino = (document.getElementById('fichaNome')?.value || state.draftFicha.nomeTreino || '').trim();
+      const ativo = document.getElementById('fichaAtivo')?.value || state.draftFicha.ativo || 'Sim';
+      if (!nomeTreino) { showToast('Informe o nome da ficha.'); return; }
+
+      const exercicios = (state.draftFicha.exercicios || [])
+        .filter(ex => String(ex.aparelho || '').trim())
+        .map(ex => {
+          const count = Number(ex.series || 3) || 3;
+          const cargaSeries = normalizeSeriesList(count, '', ex.cargaSeries);
+          const repsSeries = normalizeSeriesList(count, '12', ex.repsSeries);
+          return {
+            ...ex,
+            series: count,
+            reps: repsSeries.join('|'),
+            carga: cargaSeries.join('|'),
+            cargaSeries,
+            repsSeries,
+            ultimoCargaSeries: cargaSeries,
+            ultimoRepsSeries: repsSeries
+          };
+        });
+
+      const fichaObj = { ...state.draftFicha, nomeTreino, ativo, exercicios };
+      if (!Array.isArray(state.data.fichas)) state.data.fichas = [];
+      if (state.draftFichaIndex >= 0) state.data.fichas[state.draftFichaIndex] = fichaObj;
+      else state.data.fichas.push(fichaObj);
+
+      state.pendingFichas = (state.pendingFichas || []).filter(p =>
+        String(p.idFicha) !== String(fichaObj.idFicha) &&
+        String(p.nomeTreino || '').trim().toLowerCase() !== nomeTreino.toLowerCase()
+      );
+      state.pendingFichas.push(fichaObj);
+      savePendingFichas();
+      saveLocalSnapshot();
+      updateUserPill();
+      closeModal('fichaModal');
+      render();
+
+      try {
+        const resp = await apiCall('salvarFicha', {
+          ficha: fichaObj,
+          idFicha: fichaObj.idFicha,
+          nomeTreino: fichaObj.nomeTreino,
+          ativo: fichaObj.ativo,
+          exercicios: fichaObj.exercicios
+        });
+        if (resp && resp.ok) {
+          state.pendingFichas = (state.pendingFichas || []).filter(p =>
+            String(p.idFicha) !== String(fichaObj.idFicha) &&
+            String(p.nomeTreino || '').trim().toLowerCase() !== nomeTreino.toLowerCase()
+          );
+          savePendingFichas();
+          updateUserPill();
+          showToast(`Ficha "${nomeTreino}" salva na planilha!`);
+          setTimeout(loadData, 1200);
+        } else {
+          state.lastError = `A planilha não confirmou o treino "${nomeTreino}": ${(resp && resp.message) || 'erro no Apps Script'}. Mantido localmente para sincronizar.`;
+          render();
+          showToast('Salvo localmente (planilha não confirmou).');
+        }
+      } catch (_) {
+        state.lastError = `Sem conexão com a planilha ao salvar "${nomeTreino}". Mantido localmente para sincronizar.`;
+        render();
+        showToast('Sem conexão — salvo localmente.');
+      }
+    }
+
+    async function saveMonthGoal(monthIndex) {
+      const input = document.getElementById(`goal-input-${monthIndex}`);
+      if (!input) return;
+      const maxDias = getDaysInMonth(state.year, monthIndex);
+      let meta = Number(input.value || 0);
+      if (isNaN(meta) || meta < 0) meta = 0;
+      if (meta > maxDias) {
+        meta = maxDias;
+        input.value = String(maxDias);
+        showToast(`Limite máximo de ${MESES_CURTOS[monthIndex]}/${state.year}: ${maxDias} dias.`);
+      }
+
+      const ym = `${state.year}-${String(monthIndex + 1).padStart(2, '0')}`;
+      const label = `${MESES_CURTOS[monthIndex]}/${state.year}`;
+
+      if (!Array.isArray(state.data.metasMensais)) state.data.metasMensais = [];
+      const idx = state.data.metasMensais.findIndex(m =>
+        String(m.referencia || '').startsWith(ym) || (Number(m.mes) === monthIndex + 1 && Number(m.ano || state.year) === state.year)
+      );
+      const row = { referencia: ym, label, mes: monthIndex + 1, ano: state.year, meta };
+      if (idx >= 0) state.data.metasMensais[idx] = { ...state.data.metasMensais[idx], ...row };
+      else state.data.metasMensais.push(row);
+
+      recalcAnnualGoal(state.year);
+      saveLocalSnapshot();
+      render();
+      showToast(`Meta de ${label} salva (${meta} dias)!`);
+      try { await apiCall('atualizarMetaMensal', row); } catch (_) {}
+    }
+
+    function toggleAnalysisMonth(monthIndex) {
+      state.analysisAllToggle = false;
+      const i = state.analysisMonths.indexOf(monthIndex);
+      if (i >= 0) {
+        if (state.analysisMonths.length > 1) state.analysisMonths.splice(i, 1);
+      } else {
+        state.analysisMonths.push(monthIndex);
+      }
+      render();
+    }
+
+    function toggleAllAnalysisMonths() {
+      if (!state.analysisAllToggle) {
+        state.analysisMonths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        state.analysisAllToggle = true;
+      } else {
+        state.analysisMonths = [getDefaultAnalysisMonth(state.analysisYear)];
+        state.analysisAllToggle = false;
+      }
+      render();
+    }
+
+    function getAnalysisSummary() {
+      const year = state.analysisYear;
+      const ymSet = new Set(state.analysisMonths.map(m => `${year}-${String(m + 1).padStart(2, '0')}`));
+
+      const treinosFiltrados = (state.data.treinos || []).filter(t => ymSet.has(String(t.data || '').slice(0, 7)));
+      let cardioMin = 0;
+      let cardioKm = 0;
+      let cardioVezes = 0;
+      const grupoCounts = {};
+
+      treinosFiltrados.forEach(t => {
+        const min = toDecimalNum(t.cardioMin);
+        const km = toDecimalNum(t.cardioKm);
+        if (t.cardio || min > 0 || km > 0) {
+          cardioVezes += 1;
+          cardioMin += min;
+          cardioKm += km;
+        }
+        const ficha = (state.data.fichas || []).find(f => f.nomeTreino === t.treino);
+        if (ficha && Array.isArray(ficha.exercicios)) {
+          ficha.exercicios.forEach(ex => {
+            const g = ex.grupo || 'Outros';
+            grupoCounts[g] = (grupoCounts[g] || 0) + Number(ex.series || 1);
+          });
+        } else if (t.treino) {
+          grupoCounts[t.treino] = (grupoCounts[t.treino] || 0) + 1;
+        }
+      });
+
+      (state.data.registrosTreino || []).forEach(r => {
+        if (!ymSet.has(String(r.data || '').slice(0, 7))) return;
+        const g = r.grupo || 'Outros';
+        grupoCounts[g] = (grupoCounts[g] || 0) + 1;
+      });
+
+      const cardioMediaMin = cardioVezes > 0 ? (cardioMin / cardioVezes).toFixed(1) : '0.0';
+      const cardioKmTotal = cardioKm.toFixed(1);
+      const gruposOrdenados = Object.entries(grupoCounts).sort((a, b) => b[1] - a[1]);
+      const totalSeries = gruposOrdenados.reduce((acc, [, n]) => acc + n, 0);
+      return { cardioMin, cardioKmTotal, cardioVezes, cardioMediaMin, gruposOrdenados, totalSeries };
+    }
+
+    function render() {
+      const container = document.getElementById('appView');
+      if (!container) return;
+      const m = getMonthMetrics(state.year, state.month);
+      const monthName = new Date(state.year, state.month, 1).toLocaleDateString('pt-BR', { month: 'long' });
+      const errorHtml = state.lastError
+        ? `<div class="error-box">${state.lastError} <button type="button" class="ghost sm" style="margin-left:8px;" onclick="loadData()">Sincronizar</button></div>`
+        : '';
+
+      if (state.tab === 'home') {
+        container.innerHTML = `
+          ${errorHtml}
+          <section class="hero-card">
+            <h1>Olá, ${state.usuario || 'Jose'}</h1>
+            <div class="muted">${state.loading ? 'Carregando dados...' : 'Pronto para registrar mais um dia de evolução?'}</div>
+          </section>
+          <div class="grid-2">
+            <div class="card">
+              <div class="kpi-label">Meta de ${monthName} (${m.meta})</div>
+              <div class="kpi-value">${m.concluidosMes} / ${m.meta}</div>
+              <div class="kpi-sub">Faltam ${m.faltamMes} · ${m.pctMes}%</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Meta Anual ${state.year}</div>
+              <div class="kpi-value">${m.anual} / ${m.metaAnual}</div>
+              <div class="kpi-sub">Faltam ${m.faltamAno} · ${m.pctAno}%</div>
+            </div>
+          </div>
+          <div class="nav-grid">
+            <button class="nav-card" onclick="setTab('calendar')"><strong>Calendário</strong><span>Treinos, complemento e cardio</span></button>
+            <button class="nav-card" onclick="setTab('fichas')"><strong>Treino</strong><span>Incluir e alterar fichas</span></button>
+            <button class="nav-card" onclick="setTab('metas')"><strong>Metas</strong><span>Alterar metas por mês</span></button>
+            <button class="nav-card" onclick="setTab('analysis')"><strong>Análise</strong><span>Cardio, km e grupos</span></button>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.tab === 'calendar') {
+        const firstDay = new Date(state.year, state.month, 1);
+        const daysInMonth = getDaysInMonth(state.year, state.month);
+        const startDow = firstDay.getDay();
+        const mapByDate = {};
+        (state.data.treinos || []).forEach(t => { if (t.data) mapByDate[t.data] = t; });
+
+        const dows = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+        let cells = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+        for (let i = 0; i < startDow; i++) cells += `<div></div>`;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = `${state.year}-${String(state.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const info = mapByDate[iso] || {};
+          const done = String(info.status || '').trim() === 'Concluído';
+          const lines = [];
+          if (info.treino) lines.push({ text: info.treino, cls: 'treino' });
+          if (info.complemento) lines.push({ text: formatCompShort(info.complemento), cls: 'comp' });
+          if (info.cardio || toDecimalNum(info.cardioMin) > 0 || toDecimalNum(info.cardioKm) > 0) {
+            const parts = [];
+            if (toDecimalNum(info.cardioMin) > 0) parts.push(`${info.cardioMin}m`);
+            if (toDecimalNum(info.cardioKm) > 0) parts.push(`${String(info.cardioKm).replace('.', ',')}km`);
+            if (info.cardio) parts.push(info.cardio);
+            lines.push({ text: parts.join(' '), cls: 'cardio' });
+          }
+
+          cells += `
+            <button class="cal-day ${done ? 'done' : ''}" onclick="openDayModal('${iso}')">
+              <div class="cal-day-top"><span>${day}</span>${done ? '<span class="cal-check">✓</span>' : ''}</div>
+              <div class="cal-lines">${lines.map(l => `<div class="cal-line ${l.cls}">${l.text}</div>`).join('')}</div>
+            </button>
+          `;
+        }
+
+        container.innerHTML = `
+          ${errorHtml}
+          <div class="grid-2">
+            <div class="card"><div class="kpi-label">Meta do Mês (${m.meta})</div><div class="kpi-value">${m.concluidosMes} / ${m.meta}</div><div class="kpi-sub">Faltam ${m.faltamMes} · ${m.pctMes}%</div></div>
+            <div class="card"><div class="kpi-label">Meta Anual ${state.year}</div><div class="kpi-value">${m.anual} / ${m.metaAnual}</div><div class="kpi-sub">Faltam ${m.faltamAno} · ${m.pctAno}%</div></div>
+          </div>
+          <div class="cal-header">
+            <button class="ghost" onclick="changeMonth(-1)">‹</button>
+            <strong>${monthName} de ${state.year}</strong>
+            <button class="ghost" onclick="changeMonth(1)">›</button>
+          </div>
+          <div class="cal-grid">${cells}</div>
+        `;
+        return;
+      }
+
+      if (state.tab === 'fichas') {
+        const fichas = state.data.fichas || [];
+        const cards = fichas.map((f, idx) => {
+          const isPending = (state.pendingFichas || []).some(p =>
+            String(p.idFicha) === String(f.idFicha) ||
+            String(p.nomeTreino || '').trim().toLowerCase() === String(f.nomeTreino || '').trim().toLowerCase()
+          );
+          return `
+            <div class="card" style="margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div>
+                  <strong>${f.nomeTreino}</strong>
+                  ${isPending ? '<span class="pill warn" style="margin-left:6px;">Pendente na planilha</span>' : ''}
+                  <div class="muted">${(f.exercicios || []).length} exercícios · Ativo: ${f.ativo || 'Sim'}</div>
+                </div>
+                <button type="button" class="ghost sm" onclick="openFichaModal(${idx})">Alterar</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        container.innerHTML = `
+          ${errorHtml}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0;">Fichas de Treino</h3>
+            <button type="button" class="primary sm" onclick="openFichaModal(-1)">+ Incluir treino</button>
+          </div>
+          ${cards || '<div class="muted">Nenhuma ficha cadastrada. Toque em "+ Incluir treino".</div>'}
+        `;
+        return;
+      }
+
+      if (state.tab === 'metas') {
+        const rows = MESES_CURTOS.map((label, idx) => {
+          const maxDias = getDaysInMonth(state.year, idx);
+          const val = getGoalForMonth(state.year, idx);
+          return `
+            <div class="card" style="margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <div>
+                <strong>${label}/${state.year}</strong>
+                <div class="muted">máx. ${maxDias} dias</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <input id="goal-input-${idx}" type="number" min="0" max="${maxDias}" value="${val}"
+                  oninput="if(Number(this.value) > ${maxDias}) this.value = ${maxDias};"
+                  style="width:74px; margin:0; padding:6px 8px;" />
+                <button type="button" class="primary sm" onclick="saveMonthGoal(${idx})">Salvar</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.innerHTML = `
+          ${errorHtml}
+          <div class="grid-2">
+            <div class="card">
+              <div class="kpi-label">Meta de ${monthName} (${m.meta})</div>
+              <div class="kpi-value">${m.concluidosMes} / ${m.meta}</div>
+              <div class="kpi-sub">Faltam ${m.faltamMes} · ${m.pctMes}%</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Meta Anual ${state.year}</div>
+              <div class="kpi-value">${m.anual} / ${m.metaAnual}</div>
+              <div class="kpi-sub">Faltam ${m.faltamAno} · ${m.pctAno}%</div>
+            </div>
+          </div>
+          <h3>Metas por Mês (${state.year})</h3>
+          ${rows}
+        `;
+        return;
+      }
+
+      if (state.tab === 'analysis') {
+        const sum = getAnalysisSummary();
+        const maxGrupo = sum.gruposOrdenados.length ? sum.gruposOrdenados[0][1] : 1;
+
+        const monthButtons = MESES_CURTOS.map((label, idx) => {
+          const active = state.analysisMonths.includes(idx);
+          return `<button type="button" class="filter-btn ${active ? 'active' : ''}" onclick="toggleAnalysisMonth(${idx})">${label}</button>`;
+        }).join('');
+
+        const gruposHtml = sum.gruposOrdenados.length
+          ? sum.gruposOrdenados.map(([grupo, total]) => {
+              const widthPct = Math.max(8, Math.round((total / maxGrupo) * 100));
+              const sharePct = sum.totalSeries > 0 ? ((total / sum.totalSeries) * 100).toFixed(1) : '0.0';
+              return `
+                <div class="bar-row">
+                  <div class="bar-head"><span>${grupo}</span><strong>${total} séries (${sharePct}%)</strong></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${widthPct}%"></div></div>
+                </div>
+              `;
+            }).join('')
+          : '<div class="muted">Sem treinos registrados nos meses selecionados.</div>';
+
+        container.innerHTML = `
+          ${errorHtml}
+          <div class="filter-bar">
+            <button type="button" class="filter-btn all-btn ${state.analysisAllToggle ? 'active' : ''}" onclick="toggleAllAnalysisMonths()">Todos</button>
+            ${monthButtons}
+          </div>
+          <div class="card" style="margin-bottom:12px;">
+            <div class="cardio-box-title">Cardio</div>
+            <div class="cardio-metrics">
+              <div class="cardio-metric">
+                <div class="kpi-label">Total Min</div>
+                <div class="kpi-value">${sum.cardioMin}</div>
+              </div>
+              <div class="cardio-metric">
+                <div class="kpi-label">Total KM</div>
+                <div class="kpi-value">${sum.cardioKmTotal}</div>
+              </div>
+              <div class="cardio-metric">
+                <div class="kpi-label">Total Vezes</div>
+                <div class="kpi-value">${sum.cardioVezes}x</div>
+              </div>
+              <div class="cardio-metric">
+                <div class="kpi-label">Média Min</div>
+                <div class="kpi-value">${sum.cardioMediaMin}</div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="kpi-label" style="margin-bottom:10px;">Grupos musculares treinados até o momento</div>
+            ${gruposHtml}
+          </div>
+        `;
+      }
+    }
+
+    function changeMonth(delta) {
+      state.month += delta;
+      if (state.month < 0) { state.month = 11; state.year--; }
+      if (state.month > 11) { state.month = 0; state.year++; }
+      render();
+    }
+
+    function openDayModal(iso) {
+      state.selectedDate = iso;
+      const existing = (state.data.treinos || []).find(t => t.data === iso) || {};
+      state.draftDay = {
+        id: existing.id || '',
+        data: iso,
+        treino: existing.treino || '',
+        complemento: existing.complemento || '',
+        cardio: existing.cardio || '',
+        cardioMin: existing.cardioMin || '',
+        cardioKm: existing.cardioKm || '',
+        status: existing.status || 'Pendente',
+        observacoes: existing.observacoes || ''
+      };
+      const [y, m, d] = iso.split('-');
+      document.getElementById('dayModalTitle').textContent = `${d}/${m}/${y}`;
+      document.getElementById('dayModalSub').textContent = existing.diaSemana || '';
+
+      const treinoOptions = getAvailableTreinoOptions(state.draftDay.treino);
+      const compOptions = getAvailableComplementoOptions(state.draftDay.complemento);
+
+      renderChips('treinoChips', treinoOptions, 'treino', false);
+      renderChips('compChips', compOptions, 'complemento', true);
+      document.getElementById('dayCardio').value = state.draftDay.cardio;
+      document.getElementById('dayCardioMin').value = state.draftDay.cardioMin || '';
+      document.getElementById('dayCardioKm').value = state.draftDay.cardioKm || '';
+      document.getElementById('dayStatus').value = state.draftDay.status || 'Pendente';
+      document.getElementById('dayObs').value = state.draftDay.observacoes || '';
+      openModal('dayModal');
+    }
+
+    function renderChips(containerId, items, field, isComp) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = items.map(label => {
+        const selected = state.draftDay[field] === label;
+        return `<button type="button" class="chip ${isComp ? 'comp' : ''} ${selected ? 'selected' : ''}" onclick="toggleDraftChip('${field}', '${label}')">${label}</button>`;
+      }).join('');
+    }
+
+    function toggleDraftChip(field, value) {
+      state.draftDay[field] = state.draftDay[field] === value ? '' : value;
+      const treinoOptions = getAvailableTreinoOptions(state.draftDay.treino);
+      const compOptions = getAvailableComplementoOptions(state.draftDay.complemento);
+      renderChips('treinoChips', treinoOptions, 'treino', false);
+      renderChips('compChips', compOptions, 'complemento', true);
+    }
+
+    function syncDraftFromInputs() {
+      if (!state.draftDay) return;
+      state.draftDay.cardio = document.getElementById('dayCardio').value;
+      state.draftDay.cardioMin = document.getElementById('dayCardioMin').value.replace(/\D/g, '');
+      state.draftDay.cardioKm = document.getElementById('dayCardioKm').value.trim().replace(',', '.');
+      state.draftDay.status = document.getElementById('dayStatus').value;
+      state.draftDay.observacoes = document.getElementById('dayObs').value;
+    }
+
+    async function saveDayModal() {
+      syncDraftFromInputs();
+      const payload = { ...state.draftDay };
+      const idx = (state.data.treinos || []).findIndex(t => t.data === payload.data);
+      if (idx >= 0) state.data.treinos[idx] = { ...state.data.treinos[idx], ...payload };
+      else state.data.treinos.push(payload);
+      saveLocalSnapshot();
+      render();
+      closeModal('dayModal');
+      const resp = await apiCall('salvarTreino', payload);
+      showToast(resp && resp.ok ? 'Dia salvo!' : (resp && resp.message) || 'Salvo localmente.');
+      setTimeout(loadData, 1800);
+    }
+
+    function openExecModalFromDay() {
+      syncDraftFromInputs();
+      const iso = state.selectedDate;
+      const treinoNome = state.draftDay.treino;
+      const compNome = state.draftDay.complemento;
+      const fichasAtivas = (state.data.fichas || []).filter(f => f.nomeTreino === treinoNome || f.nomeTreino === compNome);
+      const exercicios = [];
+      fichasAtivas.forEach(f => (f.exercicios || []).forEach(ex => exercicios.push({ ...ex, origemNome: f.nomeTreino, idFicha: f.idFicha })));
+
+      const [y, m, d] = iso.split('-');
+      document.getElementById('execTitle').textContent = [treinoNome, compNome].filter(Boolean).join(' + ') || 'Exercícios';
+      document.getElementById('execDateLabel').textContent = `${d}/${m}/${y}`;
+
+      const body = document.getElementById('execBody');
+      if (!exercicios.length) {
+        body.innerHTML = '<div class="muted">Selecione um treino ou complemento no dia para carregar os exercícios.</div>';
+      } else {
+        body.innerHTML = exercicios.map(ex => {
+          const seriesCount = Number(ex.series || 3) || 3;
+          const hist = getLastSeriesHistory(ex, iso);
+
+          let seriesHtml = `
+            <div class="serie-header-4col">
+              <span></span>
+              <span>Últ. Rep</span>
+              <span>Rep</span>
+              <span>Últ. Peso</span>
+              <span>Peso</span>
+            </div>
+          `;
+          for (let s = 0; s < seriesCount; s++) {
+            const repVal = hist.repsSeries[s] || '';
+            const cargaVal = hist.cargaSeries[s] || '';
+            seriesHtml += `
+              <div class="serie-row-4col">
+                <span class="serie-label">S${s + 1}</span>
+                <input type="text" class="readonly-ref" value="${repVal}" readonly tabindex="-1" />
+                <input type="text" class="editable-val" inputmode="numeric" pattern="[0-9]*" data-field="reps" value="${repVal}" placeholder="-" onfocus="selectInputAll(this)" oninput="sanitizeNumericInput(this, false)" />
+                <input type="text" class="readonly-ref" value="${cargaVal}" readonly tabindex="-1" />
+                <input type="text" class="editable-val" inputmode="decimal" pattern="[0-9.,]*" data-field="carga" value="${cargaVal}" placeholder="-" onfocus="selectInputAll(this)" oninput="sanitizeNumericInput(this, true)" />
+              </div>
+            `;
+          }
+          return `
+            <div class="ex-card" data-codigo="${ex.codigo || ''}" data-origem="${ex.origemNome}" data-idficha="${ex.idFicha || ''}" data-grupo="${ex.grupo || 'Outros'}" data-aparelho="${ex.aparelho}">
+              <div><strong>${ex.aparelho}</strong> <span class="pill">${ex.origemNome}</span></div>
+              ${seriesHtml}
+            </div>
+          `;
+        }).join('');
+      }
+      closeModal('dayModal');
+      openModal('execModal');
+      document.getElementById('execBody').scrollTop = 0;
+    }
+
+    function closeExecModal(returnToDay = true) {
+      closeModal('execModal');
+      if (returnToDay && state.selectedDate) openModal('dayModal');
+    }
+
+    async function saveExecModal(returnToDay = true) {
+      const cards = Array.from(document.querySelectorAll('#execBody .ex-card'));
+      const itens = [];
+      cards.forEach(card => {
+        const codigo = card.dataset.codigo || '';
+        const origemNome = card.dataset.origem || '';
+        const idFicha = card.dataset.idficha || '';
+        const grupo = card.dataset.grupo || 'Outros';
+        const aparelho = card.dataset.aparelho || '';
+        Array.from(card.querySelectorAll('.serie-row-4col')).forEach((row, idx) => {
+          const reps = row.querySelector('[data-field="reps"]').value.trim();
+          const carga = row.querySelector('[data-field="carga"]').value.trim();
+          if (reps || carga) {
+            itens.push({ data: state.selectedDate, codigo, origemNome, idFicha, grupo, aparelho, serieNum: idx + 1, reps: reps || 0, carga: carga || 0, obs: '' });
+          }
+        });
+      });
+
+      closeExecModal(returnToDay);
+      if (!itens.length) { showToast('Nenhuma série preenchida.'); return; }
+
+      const chavesNovas = new Set(
+        itens.map(it => `${it.data}|${String(it.aparelho || '').toLowerCase()}|${Number(it.serieNum || 0)}`)
+      );
+      const registrosSemDuplicata = (state.data.registrosTreino || []).filter(r => {
+        const k = `${String(r.data || '').slice(0, 10)}|${String(r.aparelho || '').toLowerCase()}|${Number(r.serieNum || r.serie || 0)}`;
+        return !chavesNovas.has(k);
+      });
+      state.data.registrosTreino = [...registrosSemDuplicata, ...itens];
+
+      saveLocalSnapshot();
+      const resp = await apiCall('salvarExecucaoFicha', { data: state.selectedDate, nomeTreino: document.getElementById('execTitle').textContent, itens });
+      showToast(resp && resp.ok ? `${itens.length} séries salvas!` : 'Salvo localmente.');
+      setTimeout(loadData, 1800);
+    }
+
+    function bootApp() {
+      syncViewportHeight();
+      loadPendingFichas();
+      loadLocalSnapshot();
+      if ((state.pendingFichas || []).length) {
+        state.data.fichas = mergeFichasWithPending(state.data.fichas || []);
+      }
+      recalcAnnualGoal(state.year);
+      updateUserPill();
+      if (!state.sessionToken) {
+        forceAuthGate();
+      } else {
+        render();
+        loadData();
+      }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp);
+    else bootApp();
+  </script>
+</body>
+</html>
