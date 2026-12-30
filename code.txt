@@ -1,0 +1,897 @@
+const SHEET_ID = '1XoGHtPoCAFZf-i2snrNkZa_HamL2BmTpU9NmWTZg0Wk';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 dias
+
+const SHEETS = {
+  calendario: 'Calendário',
+  metas: 'Metas',
+  treino: 'Treino',
+  catalogo: 'Catalogo_Treino',
+  fichas: 'Fichas',
+  usuarios: 'Usuarios'
+};
+
+// === SEC-HELPERS: Utilidades e normalização ===
+function jsonResponse(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function normalizeSheetName(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function getSheet(name) {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const direct = ss.getSheetByName(name);
+  if (direct) return direct;
+
+  const target = normalizeSheetName(name);
+  const match = ss.getSheets().find(sh => normalizeSheetName(sh.getName()) === target);
+  if (!match) throw new Error('Aba nao encontrada: ' + name);
+  return match;
+}
+
+function rowsToObjects(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(h => String(h).trim());
+  return values.slice(1).map((row, idx) => {
+    const obj = { _row: idx + 2 };
+    headers.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  });
+}
+
+function sha256Hex(input) {
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    input,
+    Utilities.Charset.UTF_8
+  );
+  return bytes.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
+}
+
+function normalizeStr(v) {
+  return String(v || '').trim().toLowerCase();
+}
+
+function toDecimal(val) {
+  if (val === undefined || val === null || val === '') return 0;
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  const parsed = Number(String(val).trim().replace(',', '.'));
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+function toIsoDate(value) {
+  if (!value) return '';
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  const s = String(value).trim();
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return s.slice(0, 10);
+}
+
+function buildUserMatcher(identifier) {
+  const raw = normalizeStr(identifier);
+  if (!raw) return () => true;
+
+  const prefix = raw.includes('@') ? raw.split('@')[0].trim() : raw;
+  const firstToken = prefix.split(/[._-]/)[0];
+
+  return (record) => {
+    const candidates = [
+      record.Usuario,
+      record.usuario,
+      record.Email,
+      record.email,
+      record.id_usuario,
+      record.ID_Usuario
+    ]
+      .map(normalizeStr)
+      .filter(Boolean);
+
+    if (!candidates.length) return false;
+    return candidates.some(c =>
+      c === raw ||
+      c === prefix ||
+      (firstToken && c === firstToken)
+    );
+  };
+}
+
+function getNextCatalogoId_(rows) {
+  let maxNum = 0;
+  (rows || []).forEach(r => {
+    const id = String(r.ID_Catalogo || '').trim().toUpperCase();
+    const m = id.match(/^CAT(\d+)$/);
+    if (m) {
+      const n = Number(m[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  });
+  return 'CAT' + String(maxNum + 1).padStart(3, '0');
+}
+
+function generateFichaId_(usuario) {
+  const prefixRaw = String(usuario || 'USR')
+    .split('@')[0]
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 3) || 'USR';
+  const ts = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMddHHmmss');
+  return `FCH_${prefixRaw}_${ts}`;
+}
+
+// === SEC-AUTH: Autenticação e Sessão ===
+function issueSessionToken(user) {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const payload = JSON.stringify({
+    id_usuario: user.id_usuario,
+    usuario: user.usuario,
+    sobrenome: user.sobrenome || '',
+    email: normalizeStr(user.email),
+    exp
+  });
+  const encoded = Utilities.base64EncodeWebSafe(payload);
+  const sig = sha256Hex(encoded + ':' + SHEET_ID);
+  return encoded + '.' + sig;
+}
+
+function verifySessionToken(token) {
+  if (!token) return null;
+  const parts = String(token).split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = sha256Hex(encoded + ':' + SHEET_ID);
+  if (sig !== expectedSig) return null;
+
+  try {
+    const bytes = Utilities.base64DecodeWebSafe(encoded);
+    const json = Utilities.newBlob(bytes).getDataAsString('UTF-8');
+    const data = JSON.parse(json);
+    if (!data || !data.exp || Date.now() > Number(data.exp)) return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function resolveSessionOrUser(payload) {
+  const p = payload || {};
+  const sess = verifySessionToken(p.sessionToken);
+  if (sess) return sess;
+
+  const ref = String(p.email || p.usuario || '').trim();
+  if (!ref) return null;
+  return {
+    email: normalizeStr(ref),
+    usuario: ref.includes('@') ? ref.split('@')[0] : ref,
+    sobrenome: ''
+  };
+}
+
+function cadastrarUsuario(payload) {
+  const sheet = getSheet(SHEETS.usuarios);
+  const usuarios = rowsToObjects(sheet);
+  const nome = String(payload.nome || payload.usuario || '').trim();
+  const sobrenome = String(payload.sobrenome || '').trim();
+  const email = normalizeStr(payload.email);
+  const pin = String(payload.pin || payload.senha || '').trim();
+
+  if (!email || !email.endsWith('@gmail.com')) {
+    return { ok: false, message: 'Use um e-mail @gmail.com válido.' };
+  }
+  if (pin.length < 4) {
+    return { ok: false, message: 'Crie uma senha com pelo menos 4 dígitos.' };
+  }
+
+  const exists = usuarios.some(u => normalizeStr(u.email) === email);
+  if (exists) {
+    return { ok: false, message: 'E-mail já cadastrado.' };
+  }
+
+  const salt = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  const pinHash = sha256Hex(salt + pin);
+  const idUsuario = 'USR_' + Utilities.getUuid().replace(/-/g, '').slice(0, 10).toUpperCase();
+  const criadoEm = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+
+  sheet.appendRow([
+    idUsuario,
+    nome || email.split('@')[0],
+    sobrenome,
+    email,
+    pinHash,
+    salt,
+    'Sim',
+    criadoEm
+  ]);
+
+  const user = {
+    id_usuario: idUsuario,
+    usuario: nome || email.split('@')[0],
+    sobrenome,
+    email
+  };
+
+  return {
+    ok: true,
+    ...user,
+    user,
+    sessionToken: issueSessionToken(user)
+  };
+}
+
+function autenticarUsuario(payload) {
+  const identifier = normalizeStr((payload && (payload.email || payload.usuario)) || '');
+  const pin = String((payload && (payload.pin || payload.senha)) || '').trim();
+  const usuarios = rowsToObjects(getSheet(SHEETS.usuarios));
+  const matchesUser = buildUserMatcher(identifier);
+
+  const user = usuarios.find(u => normalizeStr(u.ativo) === 'sim' && matchesUser(u));
+  if (!user) {
+    return { ok: false, message: 'Usuário não encontrado ou inativo.' };
+  }
+
+  const salt = String(user.salt || '');
+  const expectedHash = normalizeStr(user.pin_hash);
+  const candidateHash = normalizeStr(sha256Hex(salt + pin));
+
+  if (!expectedHash || candidateHash !== expectedHash) {
+    return { ok: false, message: 'Senha inválida.' };
+  }
+
+  const cleanUser = {
+    id_usuario: user.id_usuario,
+    usuario: user.usuario,
+    sobrenome: user.sobrenome || '',
+    email: user.email
+  };
+
+  return {
+    ok: true,
+    ...cleanUser,
+    user: cleanUser,
+    sessionToken: issueSessionToken(cleanUser)
+  };
+}
+
+// === SEC-AUTH-RESET: Recuperação de senha com e-mail HTML ===
+function buildResetEmailHtml_(nomeUsuario, codigo) {
+  const nome = String(nomeUsuario || 'atleta').trim();
+  return `
+  <!DOCTYPE html>
+  <html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body style="margin:0;padding:0;background-color:#0b111d;font-family:Arial,Helvetica,sans-serif;color:#f1f5f9;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0b111d;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:460px;background-color:#151f30;border:1px solid #24324a;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td align="center" style="padding:28px 24px 18px 24px;background:linear-gradient(135deg,#111a2b 0%,#1a263b 100%);border-bottom:2px solid #f97316;">
+                <div style="font-size:22px;font-weight:800;letter-spacing:1.5px;color:#ffffff;">
+                  EVOLUTION <span style="color:#f97316;">GYM</span>
+                </div>
+                <div style="margin-top:6px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#94a3b8;">
+                  Recuperação de Senha
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 24px 24px 24px;">
+                <p style="margin:0 0 14px 0;font-size:15px;line-height:1.5;color:#e2e8f0;">
+                  Olá, <strong>${nome}</strong>!
+                </p>
+                <p style="margin:0 0 22px 0;font-size:14px;line-height:1.55;color:#cbd5e1;">
+                  Recebemos uma solicitação para redefinir a sua senha no <strong>Evolution Gym</strong>. Use o código abaixo no aplicativo para criar uma nova senha:
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td align="center" style="padding:18px 12px;background-color:#0f172a;border:1px solid #f97316;border-radius:12px;">
+                      <span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#f97316;font-family:'Courier New',monospace;">
+                        ${codigo}
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:18px 0 0 0;font-size:12px;line-height:1.5;color:#94a3b8;text-align:center;">
+                  Este código expira em <strong>15 minutos</strong>.<br />
+                  Se você não solicitou essa troca, pode ignorar este e-mail com segurança.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:14px 24px;background-color:#0f172a;border-top:1px solid #1e293b;font-size:11px;color:#64748b;">
+                Evolution Gym &bull; Controle de Treinos
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>
+  `;
+}
+
+function solicitarCodigoResetPin(payload) {
+  const email = normalizeStr(payload && payload.email);
+  if (!email || !email.endsWith('@gmail.com')) {
+    return { ok: false, message: 'Informe um e-mail @gmail.com válido.' };
+  }
+
+  const usuarios = rowsToObjects(getSheet(SHEETS.usuarios));
+  const user = usuarios.find(u => normalizeStr(u.ativo) === 'sim' && normalizeStr(u.email) === email);
+
+  const msgPadrao = 'Se este e-mail estiver cadastrado, você receberá um código de 6 dígitos em instantes.';
+  if (!user) return { ok: true, message: msgPadrao };
+
+  const codigo = String(Math.floor(100000 + Math.random() * 900000));
+  const cache = CacheService.getScriptCache();
+  cache.put('RESET_' + email, sha256Hex(codigo + ':' + SHEET_ID), 900); // 15 min
+
+  const nomeUsuario = user.usuario || email.split('@')[0];
+  MailApp.sendEmail({
+    to: email,
+    subject: 'Evolution Gym — Código para redefinir sua senha',
+    body: `Olá ${nomeUsuario}!\n\nSeu código para criar uma nova senha no Evolution Gym é: ${codigo}\n\nEle expira em 15 minutos. Se você não solicitou, ignore este e-mail.`,
+    htmlBody: buildResetEmailHtml_(nomeUsuario, codigo)
+  });
+
+  return { ok: true, message: msgPadrao };
+}
+
+function confirmarResetPin(payload) {
+  const email = normalizeStr(payload && payload.email);
+  const codigo = String((payload && payload.codigo) || '').trim();
+  const novaSenha = String((payload && (payload.novoPin || payload.novaSenha || payload.senha)) || '').trim();
+
+  if (!email || !codigo) return { ok: false, message: 'Informe o e-mail e o código recebido.' };
+  if (novaSenha.length < 4) return { ok: false, message: 'A nova senha deve ter pelo menos 4 dígitos.' };
+
+  const cache = CacheService.getScriptCache();
+  const savedHash = cache.get('RESET_' + email);
+  if (!savedHash || savedHash !== sha256Hex(codigo + ':' + SHEET_ID)) {
+    return { ok: false, message: 'Código inválido ou expirado.' };
+  }
+
+  const sheet = getSheet(SHEETS.usuarios);
+  const usuarios = rowsToObjects(sheet);
+  const user = usuarios.find(u => normalizeStr(u.ativo) === 'sim' && normalizeStr(u.email) === email);
+  if (!user) return { ok: false, message: 'Usuário não encontrado.' };
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => normalizeStr(h));
+  const colHash = headers.indexOf('pin_hash') + 1;
+  const colSalt = headers.indexOf('salt') + 1;
+  if (colHash <= 0 || colSalt <= 0) {
+    return { ok: false, message: 'Colunas pin_hash/salt não encontradas na aba Usuarios.' };
+  }
+
+  const newSalt = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  const newHash = sha256Hex(newSalt + novaSenha);
+  sheet.getRange(user._row, colHash).setValue(newHash);
+  sheet.getRange(user._row, colSalt).setValue(newSalt);
+
+  cache.remove('RESET_' + email);
+  return { ok: true, message: 'Senha atualizada com sucesso! Já pode entrar.' };
+}
+
+// === SEC-BOOTSTRAP: Carregamento inicial de dados ===
+function getAppData(payload) {
+  const sess = resolveSessionOrUser(payload);
+  const usuarioRef = sess ? (sess.email || sess.usuario) : '';
+  const matchesUser = buildUserMatcher(usuarioRef);
+
+  const calRows = rowsToObjects(getSheet(SHEETS.calendario)).filter(r => {
+    if (!usuarioRef) return true;
+    const owner = normalizeStr(r.Usuario || r.usuario || r.Email || r.email);
+    return !owner || matchesUser(r);
+  });
+
+  const treinos = calRows.map(r => ({
+    id: r.ID || '',
+    data: toIsoDate(r.Data),
+    diaSemana: r.Dia_Semana || '',
+    treino: r.Treino || r.ID_Treino || '',
+    complemento: r.Complemento || '',
+    status: r.Status || '',
+    observacoes: r.Observacoes || '',
+    cardio: r.Cardio || '',
+    cardioMin: toDecimal(r.Cardio_Min),
+    cardioKm: toDecimal(r.Cardio_Km),
+    rowIndex: r._row
+  }));
+
+  const metasRaw = rowsToObjects(getSheet(SHEETS.metas)).filter(r => {
+    if (!usuarioRef) return true;
+    const owner = normalizeStr(r.Usuario || r.usuario || r.Email || r.email);
+    return !owner || matchesUser(r);
+  });
+
+  const metasMensais = metasRaw.map((m, idx) => {
+    const ref = String(m.Mes_Referencia || m.Referencia || `2027-${String(idx + 1).padStart(2, '0')}`);
+    const mesMatch = ref.match(/(\d{1,2})$/);
+    const mesNum = m.Mes ? Number(m.Mes) : (mesMatch ? Number(mesMatch[1]) : idx + 1);
+    const meta = Number(m.Meta_Treinos ?? m.Meta ?? 21) || 0;
+    const realizado = Number(m.Realizado ?? 0) || 0;
+    const falta = Math.max(0, meta - realizado);
+    const atingimento = meta > 0 ? realizado / meta : 0;
+    return {
+      rowIndex: m._row,
+      referencia: ref,
+      mes: mesNum,
+      meta,
+      realizado,
+      falta,
+      atingimento
+    };
+  });
+
+  const rawTreinoRows = rowsToObjects(getSheet(SHEETS.treino))
+    .filter(r => !usuarioRef || matchesUser(r));
+
+  const dedupMap = new Map();
+  rawTreinoRows.forEach(r => {
+    const dataIso = toIsoDate(r.Data);
+    const aparelho = String(r.Aparelho_Exercicio || '').trim();
+    const serieNum = Number(r.Serie_Num || 1) || 1;
+    const key = `${normalizeStr(r.Usuario || usuarioRef)}|${dataIso}|${normalizeStr(aparelho)}|${serieNum}`;
+    dedupMap.set(key, {
+      idExercicio: r.ID_Exercicio || '',
+      idTreino: r.ID_Treino || '',
+      origemNome: r.ID_Treino || '',
+      idFicha: r.ID_Ficha || '',
+      data: dataIso,
+      grupo: r.Grupo_Muscular || 'Outros',
+      aparelho,
+      serieNum,
+      reps: r.Repeticoes !== undefined && r.Repeticoes !== '' ? String(r.Repeticoes) : '',
+      repeticoes: r.Repeticoes !== undefined && r.Repeticoes !== '' ? String(r.Repeticoes) : '',
+      carga: r.Carga_kg !== undefined && r.Carga_kg !== '' ? String(r.Carga_kg) : '',
+      obs: r.Obs_Exercicio || '',
+      usuario: r.Usuario || ''
+    });
+  });
+
+  const registrosTreino = Array.from(dedupMap.values())
+    .sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')))
+    .slice(-800);
+
+  const ultimoPorAparelho = {};
+  registrosTreino.forEach(r => {
+    const key = normalizeStr(r.aparelho);
+    if (!key) return;
+    if (!ultimoPorAparelho[key]) {
+      ultimoPorAparelho[key] = { data: r.data || '', reps: [], cargas: [] };
+    }
+    const idx = Math.max(0, (Number(r.serieNum) || 1) - 1);
+    if (!ultimoPorAparelho[key].data || r.data >= ultimoPorAparelho[key].data) {
+      if (r.data > ultimoPorAparelho[key].data) {
+        ultimoPorAparelho[key] = { data: r.data, reps: [], cargas: [] };
+      }
+      ultimoPorAparelho[key].reps[idx] = String(r.repeticoes ?? '');
+      ultimoPorAparelho[key].cargas[idx] = String(r.carga ?? '');
+    }
+  });
+
+  const fichasRows = rowsToObjects(getSheet(SHEETS.fichas)).filter(r => {
+    if (!usuarioRef) return true;
+    const owner = normalizeStr(r.Usuario || r.usuario || r.Email || r.email);
+    return !owner || matchesUser(r);
+  });
+
+  const fichasMap = {};
+  fichasRows.forEach(r => {
+    const idFicha = String(r.ID_Ficha || r.Nome_Treino || r._row);
+    if (!fichasMap[idFicha]) {
+      fichasMap[idFicha] = {
+        idFicha,
+        nomeTreino: r.Nome_Treino || idFicha,
+        ativo: String(r.Ativo || 'Sim'),
+        exercicios: []
+      };
+    }
+    const aparelho = r.Aparelho_Exercicio || r.Exercicio || '';
+    if (aparelho) {
+      const hist = ultimoPorAparelho[normalizeStr(aparelho)];
+      fichasMap[idFicha].exercicios.push({
+        grupo: r.Grupo_Muscular || 'Outros',
+        aparelho,
+        series: Number(r.Series_Padrao ?? r.Series_Alvo ?? 3) || 3,
+        reps: String(r.Reps_Padrao ?? r.Reps_Alvo ?? '10'),
+        carga: String(r.Carga_Padrao ?? r.Carga_Alvo ?? ''),
+        obs: r.Obs_Padrao ?? r.Obs ?? '',
+        ultimoRepsSeries: hist ? hist.reps : [],
+        ultimoCargaSeries: hist ? hist.cargas : []
+      });
+    }
+  });
+
+  const catalogo = rowsToObjects(getSheet(SHEETS.catalogo)).map(c => ({
+    codigo: c.ID_Catalogo || '',
+    grupo: c.Grupo_Muscular || c.Grupo || 'Outros',
+    aparelho: c.Aparelho_Exercicio || c.Exercicio || '',
+    equipamento: c.Equipamento || '',
+    obsSugerida: c.Observacao_Sugerida || c.Obs || ''
+  })).filter(c => c.aparelho);
+
+  const diasConcluidos2027 = new Set(
+    treinos
+      .filter(t => String(t.status || '').trim() === 'Concluído' && String(t.data || '').startsWith('2027-'))
+      .map(t => t.data)
+  );
+  const realizadoAnual = diasConcluidos2027.size;
+
+  return {
+    ok: true,
+    usuario: sess ? sess.usuario : '',
+    sobrenome: sess ? sess.sobrenome : '',
+    email: sess ? sess.email : '',
+    treinos,
+    metasMensais,
+    fichas: Object.values(fichasMap),
+    catalogo,
+    registrosTreino,
+    metaAnual: 250,
+    realizadoAnual
+  };
+}
+
+// === SEC-CALENDARIO: Gravação diária e cardio ===
+function salvarTreino(payload) {
+  const sess = resolveSessionOrUser(payload);
+  const sheet = getSheet(SHEETS.calendario);
+  const rows = rowsToObjects(sheet);
+  const iso = toIsoDate(payload.data);
+  const matchesUser = buildUserMatcher(sess ? (sess.email || sess.usuario) : '');
+
+  const alvo = rows.find(r =>
+    (payload.id && String(r.ID) === String(payload.id)) ||
+    (toIsoDate(r.Data) === iso && (!sess || !normalizeStr(r.Usuario || r.Email) || matchesUser(r)))
+  );
+
+  if (!alvo) {
+    return { ok: false, message: 'Dia não encontrado na aba Calendário.' };
+  }
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const colIdx = name => headers.findIndex(h => normalizeSheetName(h) === normalizeSheetName(name)) + 1;
+
+  const setCol = (name, fallbackCol, val) => {
+    const idx = colIdx(name) || fallbackCol;
+    if (idx > 0) sheet.getRange(alvo._row, idx).setValue(val);
+  };
+
+  if (payload.treino !== undefined) setCol('Treino', 4, payload.treino);
+  if (payload.status !== undefined) setCol('Status', 5, payload.status);
+  if (payload.observacoes !== undefined) setCol('Observacoes', 6, payload.observacoes);
+  if (payload.cardio !== undefined) setCol('Cardio', 8, payload.cardio);
+  if (payload.cardioMin !== undefined) setCol('Cardio_Min', 9, toDecimal(payload.cardioMin));
+  if (payload.cardioKm !== undefined) setCol('Cardio_Km', 10, toDecimal(payload.cardioKm));
+  if (payload.complemento !== undefined) setCol('Complemento', 11, payload.complemento);
+
+  const cUser = colIdx('Usuario');
+  if (cUser > 0 && sess && sess.email) {
+    sheet.getRange(alvo._row, cUser).setValue(sess.email);
+  }
+
+  return { ok: true, data: iso };
+}
+
+// === SEC-UPSERT: Deduplicação e gravação na aba Treino ===
+function salvarExecucaoFicha(payload) {
+  const sess = resolveSessionOrUser(payload);
+  const usuario = (sess && (sess.email || sess.usuario)) || payload.Usuario || '';
+  const userKey = normalizeStr(usuario);
+  const sheet = getSheet(SHEETS.treino);
+  const itens = Array.isArray(payload.itens) ? payload.itens : [];
+  const dataIso = toIsoDate(payload.data) || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+
+  const lastRow = sheet.getLastRow();
+  const rowIndexByKey = {};
+
+  if (lastRow > 1) {
+    const numCols = Math.max(11, sheet.getLastColumn());
+    const values = sheet.getRange(2, 1, lastRow - 1, numCols).getValues();
+    for (let i = 0; i < values.length; i++) {
+      const r = values[i];
+      const rData = toIsoDate(r[2]);
+      const rAparelho = normalizeStr(r[4]);
+      const rSerie = Number(r[5] || 0);
+      const rUser = normalizeStr(r[9]);
+      if (rData && rAparelho && rSerie > 0) {
+        rowIndexByKey[`${rUser}|${dataIso}|${rAparelho}|${rSerie}`] = i + 2;
+      }
+    }
+  }
+
+  let atualizados = 0;
+  let inseridos = 0;
+
+  itens.forEach(item => {
+    const aparelho = String(item.aparelho || '').trim();
+    const serieNum = Number(item.serieNum || 1);
+    const reps = item.reps !== undefined && item.reps !== '' ? item.reps : 0;
+    const carga = item.carga !== undefined && item.carga !== '' ? item.carga : 0;
+    const obs = item.obs || '';
+    const key = `${userKey}|${dataIso}|${normalizeStr(aparelho)}|${serieNum}`;
+
+    if (rowIndexByKey[key]) {
+      const rowNum = rowIndexByKey[key];
+      sheet.getRange(rowNum, 7, 1, 3).setValues([[reps, carga, obs]]);
+      if (item.idFicha) sheet.getRange(rowNum, 11).setValue(item.idFicha);
+      atualizados++;
+    } else {
+      const idEx = 'EX_' + Utilities.getUuid().slice(0, 8);
+      sheet.appendRow([
+        idEx,
+        item.origemNome || payload.nomeTreino || '',
+        dataIso,
+        item.grupo || '',
+        aparelho,
+        serieNum,
+        reps,
+        carga,
+        obs,
+        usuario,
+        item.idFicha || ''
+      ]);
+      rowIndexByKey[key] = sheet.getLastRow();
+      inseridos++;
+    }
+  });
+
+  return { ok: true, salvos: itens.length, atualizados, inseridos };
+}
+
+// === SEC-CATALOGO: Sincronização de 5 colunas com ID_Catalogo (CATxxx) ===
+function syncCatalogoFromExercicios_(exercicios) {
+  if (!Array.isArray(exercicios) || !exercicios.length) return;
+  const sheet = getSheet(SHEETS.catalogo);
+  const rows = rowsToObjects(sheet);
+  const existentes = new Set(
+    rows.map(r => normalizeStr(r.Aparelho_Exercicio || r.Exercicio)).filter(Boolean)
+  );
+
+  let maxNum = 0;
+  rows.forEach(r => {
+    const id = String(r.ID_Catalogo || '').trim().toUpperCase();
+    const m = id.match(/^CAT(\d+)$/);
+    if (m) {
+      const n = Number(m[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  });
+
+  exercicios.forEach(ex => {
+    const aparelho = String(ex.aparelho || '').trim();
+    if (!aparelho) return;
+    const key = normalizeStr(aparelho);
+    if (existentes.has(key)) return;
+
+    maxNum++;
+    const novoId = 'CAT' + String(maxNum).padStart(3, '0');
+    sheet.appendRow([
+      novoId,
+      ex.grupo || 'Outros',
+      aparelho,
+      ex.equipamento || 'Livre/Máquina',
+      ex.obs || ''
+    ]);
+    existentes.add(key);
+  });
+}
+
+// === SEC-FICHAS: Salvar ficha com ID padronizado FCH_... ===
+function salvarFicha(payload) {
+  const sess = resolveSessionOrUser(payload);
+  const usuario = (sess && (sess.email || sess.usuario)) || '';
+  const sheet = getSheet(SHEETS.fichas);
+  const nomeTreino = String(payload.nomeTreino || '').trim();
+  const ativo = String(payload.ativo || 'Sim');
+  const rawId = String(payload.idFicha || '').trim();
+  const idFicha = rawId && rawId.startsWith('FCH_') ? rawId : generateFichaId_(usuario);
+  const exercicios = Array.isArray(payload.exercicios) ? payload.exercicios : [];
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(h => String(h).trim());
+  const idCol = headers.indexOf('ID_Ficha');
+  if (idCol >= 0) {
+    for (let r = values.length - 1; r >= 1; r--) {
+      const cellId = String(values[r][idCol]);
+      if (cellId === String(idFicha) || (rawId && cellId === rawId)) {
+        sheet.deleteRow(r + 1);
+      }
+    }
+  }
+
+  exercicios.forEach(ex => {
+    const repsVal = Array.isArray(ex.repsSeries) ? ex.repsSeries.join('|') : (ex.reps || '10');
+    const cargaArr = Array.isArray(ex.cargaSeries) ? ex.cargaSeries : (Array.isArray(ex.cargasSeries) ? ex.cargasSeries : null);
+    const cargaVal = cargaArr ? cargaArr.join('|') : (ex.carga || '');
+    sheet.appendRow([
+      idFicha,
+      nomeTreino,
+      usuario,
+      ativo,
+      ex.grupo || 'Outros',
+      ex.aparelho || '',
+      Number(ex.series || 3),
+      repsVal,
+      cargaVal,
+      ex.obs || ''
+    ]);
+  });
+
+  syncCatalogoFromExercicios_(exercicios);
+
+  return { ok: true, idFicha };
+}
+
+function alternarStatusFicha(payload) {
+  const sheet = getSheet(SHEETS.fichas);
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(h => String(h).trim());
+  const idCol = headers.indexOf('ID_Ficha');
+  const ativoCol = headers.indexOf('Ativo');
+  if (idCol < 0 || ativoCol < 0) return { ok: false, message: 'Colunas ID_Ficha/Ativo ausentes.' };
+
+  for (let r = 1; r < values.length; r++) {
+    if (String(values[r][idCol]) === String(payload.idFicha)) {
+      sheet.getRange(r + 1, ativoCol + 1).setValue(String(payload.ativo || 'Sim'));
+    }
+  }
+  return { ok: true };
+}
+
+function atualizarMetaMensal(payload) {
+  const sheet = getSheet(SHEETS.metas);
+  const rowIndex = Number(payload.rowIndex);
+  const metaVal = Number(payload.meta || 0);
+  if (!rowIndex || rowIndex < 2) return { ok: false, message: 'Linha inválida.' };
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  let metaCol = headers.findIndex(h => normalizeStr(h).includes('meta')) + 1;
+  if (metaCol <= 0) metaCol = 3;
+  sheet.getRange(rowIndex, metaCol).setValue(metaVal);
+  return { ok: true };
+}
+
+function adicionarAoCatalogo(payload) {
+  const sheet = getSheet(SHEETS.catalogo);
+  const rows = rowsToObjects(sheet);
+  const grupo = String(payload.grupo || 'Outros').trim();
+  const aparelho = String(payload.aparelho || '').trim();
+  const equipamento = String(payload.equipamento || 'Livre/Máquina').trim();
+  const obs = String(payload.obs || payload.obsSugerida || '').trim();
+  if (!aparelho) return { ok: false, message: 'Informe o exercício.' };
+
+  const dup = rows.some(r => normalizeStr(r.Aparelho_Exercicio || r.Exercicio) === normalizeStr(aparelho));
+  if (dup) return { ok: true, duplicado: true, message: 'Exercício já existe no catálogo.' };
+
+  const novoId = getNextCatalogoId_(rows);
+  sheet.appendRow([novoId, grupo, aparelho, equipamento, obs]);
+  return { ok: true, codigo: novoId };
+}
+
+function atualizarCatalogoItem(payload) {
+  const sheet = getSheet(SHEETS.catalogo);
+  const values = sheet.getDataRange().getValues();
+  const targetNome = normalizeStr(payload.antigoAparelho);
+
+  for (let r = 1; r < values.length; r++) {
+    if (normalizeStr(values[r][2] || values[r][1] || values[r][0]) === targetNome) {
+      sheet.getRange(r + 1, 2).setValue(payload.grupo || 'Outros');
+      sheet.getRange(r + 1, 3).setValue(payload.aparelho || '');
+      if (values[0].length >= 4) {
+        sheet.getRange(r + 1, 4).setValue(payload.equipamento || 'Livre/Máquina');
+      }
+      if (values[0].length >= 5 && payload.obs !== undefined) {
+        sheet.getRange(r + 1, 5).setValue(payload.obs || '');
+      }
+      return { ok: true };
+    }
+  }
+  return { ok: false, message: 'Item não encontrado no catálogo.' };
+}
+
+// === SEC-ROUTER: Roteamento GET/POST ===
+function dispatchAction(action, payload) {
+  const p = payload || {};
+  switch (action) {
+    case 'ping':
+      return { ok: true, service: 'evolution-gym-api', version: 'v3.5', timestamp: new Date().toISOString() };
+    case 'login':
+    case 'autenticarUsuario':
+      return autenticarUsuario(p);
+    case 'criar_conta':
+    case 'cadastrarUsuario':
+      return cadastrarUsuario(p);
+    case 'solicitar_reset_pin':
+      return solicitarCodigoResetPin(p);
+    case 'confirmar_reset_pin':
+      return confirmarResetPin(p);
+    case 'bootstrap':
+    case 'getAppData':
+      return getAppData(p);
+    case 'salvarTreino':
+    case 'atualizar_calendario':
+      return salvarTreino(p);
+    case 'salvarExecucaoFicha':
+    case 'registrar_serie':
+      return salvarExecucaoFicha(p.itens ? p : {
+        data: p.Data,
+        nomeTreino: p.ID_Treino,
+        itens: [{
+          idFicha: p.ID_Ficha || '',
+          origemNome: p.ID_Treino || '',
+          grupo: p.Grupo_Muscular || '',
+          aparelho: p.Aparelho_Exercicio || '',
+          serieNum: p.Serie_Num || 1,
+          reps: p.Repeticoes || 0,
+          carga: p.Carga_kg || 0,
+          obs: p.Obs_Exercicio || ''
+        }]
+      });
+    case 'salvarFicha':
+      return salvarFicha(p);
+    case 'alternarStatusFicha':
+      return alternarStatusFicha(p);
+    case 'atualizarMetaMensal':
+      return atualizarMetaMensal(p);
+    case 'adicionarAoCatalogo':
+      return adicionarAoCatalogo(p);
+    case 'atualizarCatalogoItem':
+      return atualizarCatalogoItem(p);
+    default:
+      return { ok: false, message: 'Ação inválida: ' + action };
+  }
+}
+
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) || {};
+    const action = String(params.action || '').trim();
+    if (!action) return jsonResponse({ ok: false, message: 'Informe action.' });
+
+    let payload = { ...params };
+    if (params.payload) {
+      try {
+        payload = { ...payload, ...JSON.parse(params.payload) };
+      } catch (err) {}
+    }
+    return jsonResponse(dispatchAction(action, payload));
+  } catch (err) {
+    return jsonResponse({ ok: false, message: err.message });
+  }
+}
+
+function doPost(e) {
+  try {
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const body = JSON.parse(raw);
+    const action = String(body.action || '').trim();
+    const payload = body.payload && typeof body.payload === 'object'
+      ? { ...body, ...body.payload }
+      : body;
+    return jsonResponse(dispatchAction(action, payload));
+  } catch (err) {
+    return jsonResponse({ ok: false, message: err.message });
+  }
+}
